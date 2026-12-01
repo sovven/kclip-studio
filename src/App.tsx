@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
-  AlertTriangle, Check, Clapperboard, Compass, Copy, Download, Eye, FileArchive, Film, FolderOpen, GripVertical, LayoutTemplate, Library, Link2, Loader2, LogIn,
+  AlertTriangle, Check, Clapperboard, Compass, Copy, Download, Eye, FileArchive, Film, FolderOpen, GripVertical, Heart, ThumbsDown, EyeOff, LayoutTemplate, Library, Link2, Loader2, LogIn,
   Minus, Monitor, Moon, MoreHorizontal, PenLine, Send, Play, Plus, RotateCw, Search, Settings2, Sparkles, Sun, Trash2, Wrench, X,
 } from "lucide-react";
 import { Dialog } from "radix-ui";
@@ -23,7 +24,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { TemplatePage } from "@/template/TemplatePage";
-import { ALL, post, useStudio, type Engine, type SetupItem, type CaptionCheck, type ChatMsg, type CoverStyle, type Draft, type Job, type Page, type Theme, type Video } from "@/store";
+import { ALL, FAV, post, useStudio, type Engine, type SetupItem, type CaptionCheck, type ChatMsg, type CoverStyle, type Draft, type Job, type Page, type Theme, type Video } from "@/store";
 
 const COVER: Record<CoverStyle, { label: string; hint: string }> = {
   band: { label: "黑底大标题", hint: "上下黑底，干净耐看" },
@@ -40,6 +41,12 @@ const PALETTES = [
   { id: "haze", n: "灰蓝", c: "#b0c8d3", zh: "#f3e3d3" },
 ];
 const STAGES = ["下载", "听写", "字幕", "渲染", "封面", "文案"];
+// YouTube 发布时间：一个月内说「N天前」，今年内「M月D日」，更早「2025.08」
+const fmtAge = (t?: number | null) => {
+  if (!t) return "";
+  const d = Math.floor((Date.now() - t) / 864e5), x = new Date(t);
+  return d < 1 ? "今天" : d < 31 ? `${d}天前` : x.getFullYear() === new Date().getFullYear() ? `${x.getMonth() + 1}月${x.getDate()}日` : `${x.getFullYear()}.${String(x.getMonth() + 1).padStart(2, "0")}`;
+};
 const fmtViews = (n: number) => (!n ? "—" : n >= 1e8 ? `${(n / 1e8).toFixed(1)}亿` : n >= 1e4 ? `${(n / 1e4).toFixed(1)}万` : String(n));
 const fmtDur = (s: number | null) => (s == null ? "" : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`);
 const today = new Date().toLocaleDateString("zh-CN", { month: "long", day: "numeric", weekday: "long" });
@@ -436,7 +443,9 @@ function mix(lists: Video[][]) {
 function PickCard({ v }: { v: Video }) {
   const { openDetail } = useStudio();
   const ai = v.ai!;
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   return (
+    <div className="group/pick relative" onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); }}>
     <motion.button
       layout
       initial={{ opacity: 0, y: 8 }}
@@ -446,7 +455,7 @@ function PickCard({ v }: { v: Video }) {
     >
       <div className="relative aspect-[4/5] w-32 shrink-0 overflow-hidden rounded-2xl bg-muted">
         <Thumb v={v} className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
-        <span className="absolute bottom-1.5 right-1.5 rounded-md bg-black/60 px-1.5 text-[11px] font-medium text-white backdrop-blur">{fmtDur(v.duration)}</span>
+        <span className="absolute bottom-1.5 right-1.5 rounded-md bg-black/60 px-1.5 text-[11px] font-medium text-white backdrop-blur">{fmtDur(v.duration)}{v.meta?.up ? ` · ${fmtAge(v.meta.up)}` : ""}</span>
       </div>
       <div className="min-w-0 flex-1 py-1">
         <div className="flex items-center gap-2">
@@ -460,15 +469,59 @@ function PickCard({ v }: { v: Video }) {
         </div>
       </div>
     </motion.button>
+    <FavButton v={v} className="left-[6.5rem] top-5 group-hover/pick:opacity-100" />
+    {menu && <CardMenu v={v} at={menu} onClose={() => setMenu(null)} />}
+    </div>
+  );
+}
+
+// 爱心：收藏起来，下次去「收藏」页签直接做；也是告诉 AI「我喜欢这种」
+function FavButton({ v, className }: { v: Video; className?: string }) {
+  const { favs, toggleFav } = useStudio();
+  const on = favs.some((x) => x.id === v.id);
+  return (
+    <button type="button" onClick={(e) => { e.stopPropagation(); toggleFav(v); }} aria-pressed={on} aria-label={on ? "取消收藏" : "收藏"} title={on ? "取消收藏" : "收藏，下次直接做"}
+      className={cn("absolute grid size-7 place-items-center rounded-full bg-black/55 text-white backdrop-blur transition-opacity hover:bg-black/75 focus-visible:opacity-100", on ? "opacity-100" : "opacity-0", className)}>
+      <Heart className={cn("size-3.5", on && "fill-rose-500 text-rose-500")} />
+    </button>
+  );
+}
+
+// 右键菜单：收藏 / 不感兴趣（只这条）/ 不喜欢这种（这一类都少推，AI 会学）
+function CardMenu({ v, at, onClose }: { v: Video; at: { x: number; y: number }; onClose: () => void }) {
+  const { favs, toggleFav, hide, dislikeType, openDetail } = useStudio();
+  const on = favs.some((x) => x.id === v.id);
+  useEffect(() => {
+    const off = () => onClose();
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("pointerdown", off);
+    window.addEventListener("scroll", off, true);
+    window.addEventListener("resize", off);
+    window.addEventListener("keydown", key);
+    return () => { window.removeEventListener("pointerdown", off); window.removeEventListener("scroll", off, true); window.removeEventListener("resize", off); window.removeEventListener("keydown", key); };
+  }, [onClose]);
+  const item = "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors hover:bg-secondary [&_svg]:size-4 [&_svg]:shrink-0";
+  const act = (f: () => void) => () => { f(); onClose(); };
+  return createPortal(
+    <div role="menu" onPointerDown={(e) => e.stopPropagation()} onContextMenu={(e) => e.preventDefault()} style={{ left: Math.min(at.x, window.innerWidth - 196), top: Math.min(at.y, window.innerHeight - 190) }}
+      className="fixed z-50 w-48 rounded-xl bg-popover p-1 text-popover-foreground shadow-lg ring-1 ring-foreground/10">
+      <button role="menuitem" className={item} onClick={act(() => openDetail(v))}><Play />打开</button>
+      <button role="menuitem" className={item} onClick={act(() => toggleFav(v))}><Heart className={cn(on && "fill-rose-500 text-rose-500")} />{on ? "取消收藏" : "收藏"}</button>
+      <div className="mx-2 my-1 h-px bg-border" />
+      <button role="menuitem" className={item} onClick={act(() => hide(v.id))}><EyeOff />不感兴趣<span className="ml-auto text-[11px] text-muted-foreground">只这条</span></button>
+      <button role="menuitem" className={cn(item, "text-destructive")} onClick={act(() => dislikeType(v))}><ThumbsDown />不喜欢这种<span className="ml-auto text-[11px] text-muted-foreground">AI 会学</span></button>
+    </div>,
+    document.body,
   );
 }
 
 function GalleryCard({ v, label }: { v: Video; label?: string }) {
   const { openDetail, jobs, hide } = useStudio();
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const job = jobs.find((j) => j.vid === v.id && j.status !== "failed");
   const title = v.ai?.zh_title || v.title.replace(/#[^\s#]+/g, "").trim() || v.title;
   return (
-    <motion.div layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="group relative">
+    <motion.div layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="group relative" onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); }}>
       <button onClick={() => openDetail(v)} className="block w-full text-left">
         <div className="relative aspect-[9/16] overflow-hidden rounded-2xl bg-muted shadow-card">
           <Thumb v={v} loading="lazy" className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
@@ -478,6 +531,7 @@ function GalleryCard({ v, label }: { v: Video; label?: string }) {
             <div className="mt-1.5 flex items-center gap-1 text-[11px] text-white/75">
               <Eye className="size-3 shrink-0" /><span className="shrink-0 whitespace-nowrap">{fmtViews(v.views)}</span>
               {v.duration != null && <span className="ml-1.5 shrink-0">{fmtDur(v.duration)}</span>}
+              {v.meta?.up && <span className="ml-1.5 shrink-0" title={`YouTube 发布于 ${new Date(v.meta.up).toLocaleDateString()}`}>{fmtAge(v.meta.up)}</span>}
               <span className="ml-auto min-w-0 truncate pl-2">{v.channel}</span>
             </div>
           </div>
@@ -488,6 +542,8 @@ function GalleryCard({ v, label }: { v: Video; label?: string }) {
         </div>
       </button>
       <button onClick={() => hide(v.id)} aria-label="不感兴趣" title="不感兴趣，以后不再出现" className="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur transition-opacity hover:bg-black/75 focus-visible:opacity-100 group-hover:opacity-100"><X className="size-3.5" /></button>
+      <FavButton v={v} className="right-10 top-2 group-hover:opacity-100" />
+      {menu && <CardMenu v={v} at={menu} onClose={() => setMenu(null)} />}
     </motion.div>
   );
 }
@@ -533,7 +589,7 @@ function CategorySheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o
                 <li key={c.id} className="flex items-center gap-2 px-3.5 py-2.5 text-sm">
                   <div className="min-w-0 flex-1">
                     <div className="font-medium">{c.label}</div>
-                    <div className="truncate text-xs text-muted-foreground">{c.kind === "hot" ? "Melon 实时榜 + theqoo 热帖，自动更新" : c.kind === "mine" ? `按你最近做过的作品自动找同类${c.sources.length ? "：" + c.sources.slice(0, 6).join("、") : ""}` : c.sources.map((s) => s.replace(/^https?:\/\/(www\.)?youtube\.com\//, "").replace(/\/shorts$/, "").replace(/ shorts$/, "")).join("、")}</div>
+                    <div className="truncate text-xs text-muted-foreground">{c.kind === "hot" ? "Melon 实时榜 + theqoo 热帖，自动更新" : c.kind === "mine" ? `按你做过的、收藏的和点掉的自己学口味：像你做过的 · 搞笑 · 共鸣 · 学韩语 · 韩网话题 · 动漫，每次刷新换一整批${c.sources.length ? "：" + c.sources.slice(0, 6).join("、") : ""}` : c.sources.map((s) => s.replace(/^https?:\/\/(www\.)?youtube\.com\//, "").replace(/\/shorts$/, "").replace(/ shorts$/, "")).join("、")}</div>
                     {c.kind !== "hot" && <div className="truncate text-xs text-primary/80">{c.kind === "mine" ? (c.scouting ? "正在分析你做过的作品…" : c.found?.length ? `盯着你用过的频道：${c.found.join("、")}` : "做过几条作品后会自动开始") : c.scouting ? "正在找这类内容的频道…" : c.found?.length ? `自动找到的频道：${c.found.join("、")}` : "会自动去找做这类短视频的频道"}</div>}
                   </div>
                   <button type="button" aria-label={`删除栏目 ${c.label}`} onClick={() => removeCategory(c.id).catch(oops)} className="p-1 text-muted-foreground/60 hover:text-destructive"><Trash2 className="size-4" /></button>
@@ -548,7 +604,7 @@ function CategorySheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o
 }
 
 function Discover() {
-  const { categories, tab, setTab, videos, loading, loadCat, picks, picking, recommend, query, search, searching, results, resolving, openLink, loggedIn, trending, buzz, hidden, unhideAll, jobs } = useStudio();
+  const { categories, tab, setTab, videos, loading, loadCat, picks, picking, recommend, query, search, searching, results, resolving, openLink, loggedIn, trending, buzz, hidden, unhideAll, jobs, favs } = useStudio();
   const [q, setQ] = useState(query);
   useEffect(() => setQ(query), [query]);
   const [dur, setDur] = useState<"all" | "60">("60");
@@ -560,15 +616,15 @@ function Discover() {
   const { pool, cut } = useMemo(() => {
     const seen = new Set<string>();
     const uniq = (l: Video[]) => l.filter((v) => !seen.has(v.id) && seen.add(v.id));
-    const base = query ? uniq(results) : tab === ALL ? uniq(mix(categories.map((c) => videos[c.id] || []))) : uniq(videos[tab] || []);
+    const base = query ? uniq(results) : tab === FAV ? uniq(favs) : tab === ALL ? uniq(mix(categories.map((c) => videos[c.id] || []))) : uniq(videos[tab] || []);
     let list = base.filter((v) => !hidden.includes(v.id));
     if (dur === "60") list = list.filter((v) => v.duration == null || v.duration <= 60);
     if (hideMade) list = list.filter((v) => !made.has(v.id));
     if (sort === "hot") list = [...list].sort((a, b) => b.views - a.views);
-    else if (cat?.kind === "mine" && !query) { /* 保留服务端按你的口味排好的顺序 */ }
+    else if ((tab === FAV || cat?.kind === "mine") && !query) { /* 保留服务端按你的口味排好的顺序 */ }
     else if (query || tab !== ALL) list = [...list].sort((a, b) => worth(b) - worth(a));
     return { pool: list, cut: base.length - list.length };
-  }, [query, results, tab, categories, videos, dur, sort, hideMade, hidden, made]);
+  }, [query, results, tab, categories, videos, dur, sort, hideMade, hidden, made, favs]);
   const isLoading = searching || (tab === ALL ? categories.some((c) => loading[c.id]) : !!loading[tab]);
   const labelOf = (v: Video) => (tab === ALL && !query ? categories.find((c) => c.id === v.category)?.label : undefined);
   const submit = (e: React.FormEvent) => {
@@ -597,7 +653,7 @@ function Discover() {
 
       <div className="mb-6 flex items-center gap-1 border-b border-border">
         <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none]" role="tablist">
-          {[{ id: ALL, label: "推荐" }, ...categories].map((c) => {
+          {[{ id: ALL, label: "推荐" }, { id: FAV, label: favs.length ? `收藏 ${favs.length}` : "收藏" }, ...categories].map((c) => {
             const on = !query && tab === c.id;
             return (
               <button key={c.id} role="tab" aria-selected={on} onClick={() => setTab(c.id)} className={cn("relative flex h-10 shrink-0 items-center gap-1.5 px-3 text-[15px] font-medium text-muted-foreground transition-colors hover:text-foreground", on && "text-foreground")}>
@@ -659,7 +715,7 @@ function Discover() {
 
       <section>
         <SectionHead
-          title={query ? `“${query}” 的搜索结果` : tab === ALL ? "全部候选" : cat?.label || ""}
+          title={query ? `“${query}” 的搜索结果` : tab === ALL ? "全部候选" : tab === FAV ? "收藏" : cat?.label || ""}
           sub={isLoading && !pool.length ? "正在从 YouTube 抓取，第一次要等一会儿…" : (
             <span>
               {pool.length} 条{cut > 0 && `，另有 ${cut} 条被筛掉`}
@@ -671,7 +727,7 @@ function Discover() {
               <button onClick={() => setHideMade(!hideMade)} aria-pressed={hideMade} className={cn("flex h-8 items-center gap-1 rounded-full px-3 text-xs font-medium transition-colors", hideMade ? "bg-foreground text-background" : "bg-secondary text-muted-foreground")}>{hideMade && <Check className="size-3.5" />}隐藏已做</button>
               <Segmented value={dur} onChange={setDur} options={[{ v: "60", label: "≤ 60 秒" }, { v: "all", label: "不限时长" }]} />
               <Segmented value={sort} onChange={setSort} options={[{ v: "worth", label: "值得做" }, { v: "hot", label: "播放量" }]} />
-              {!query && tab !== ALL && <Button size="icon-sm" variant="secondary" className="size-8 rounded-full" aria-label="重新抓取" title="重新抓取这个栏目" disabled={!!loading[tab]} onClick={() => loadCat(tab, true)}><RotateCw className={cn(loading[tab] && "animate-spin")} /></Button>}
+              {!query && tab !== ALL && tab !== FAV && <Button size="icon-sm" variant="secondary" className="size-8 rounded-full" aria-label="重新抓取" title="重新抓取这个栏目" disabled={!!loading[tab]} onClick={() => loadCat(tab, true)}><RotateCw className={cn(loading[tab] && "animate-spin")} /></Button>}
             </div>
           }
         />
@@ -680,7 +736,7 @@ function Discover() {
         ) : pool.length ? (
           <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3">{pool.map((v) => <GalleryCard key={v.id} v={v} label={labelOf(v)} />)}</div>
         ) : (
-          <Empty icon={<Compass />} title={query ? "没搜到合适的" : "这里暂时没有视频"} text={cut > 0 ? "都被筛掉了：试试「不限时长」或关掉「隐藏已做」。" : query ? "换个韩文关键词试试，或者直接粘贴视频链接。" : "点右上角的刷新重新抓取，或者在「栏目」里换一批搜索词。"} />
+          <Empty icon={<Compass />} title={query ? "没搜到合适的" : tab === FAV ? "还没有收藏" : "这里暂时没有视频"} text={tab === FAV && !query && !cut ? "看到想做的点卡片上的爱心（或右键「收藏」），都会存在这里，下次直接做。" : cut > 0 ? "都被筛掉了：试试「不限时长」或关掉「隐藏已做」。" : query ? "换个韩文关键词试试，或者直接粘贴视频链接。" : "点右上角的刷新重新抓取，或者在「栏目」里换一批搜索词。"} />
         )}
       </section>
       <CategorySheet open={managing} onOpenChange={setManaging} />

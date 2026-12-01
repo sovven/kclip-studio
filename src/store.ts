@@ -13,7 +13,7 @@ export type Video = {
   category: string;
   topic?: string; // 今日热点里它对应的话题或艺人
   vertical?: boolean;
-  meta?: { speech?: "ko" | "none" | "other"; desc?: string };
+  meta?: { speech?: "ko" | "none" | "other"; desc?: string; up?: number | null };
   ai?: { zh_title: string; summary: string; why: string; tags: string[]; cover_style: CoverStyle; score: number };
 };
 export type CoverStyle = "band" | "poster" | "card" | "reels";
@@ -78,6 +78,7 @@ const pickHealth = (h: Health) => {
 export type SetupItem = { id: string; label: string; need: string; ok: boolean; detail?: string; edit?: string; cmd?: string; url?: string; hint?: string };
 export type Setup = { platform: string; dataDir: string; items: SetupItem[] };
 
+export const FAV = "fav"; // 「收藏」页签：点过爱心的视频
 export const ALL = "all"; // 「推荐」页签：所有栏目混在一起
 
 type State = {
@@ -123,6 +124,10 @@ type State = {
   resetCategories: () => Promise<void>;
   hidden: string[];
   hide: (id: string) => void;
+  dislikeType: (v: Video) => void;
+  favs: Video[];
+  loadFavs: () => Promise<void>;
+  toggleFav: (v: Video) => void;
   unhideAll: () => void;
   picks: Video[];
   picking: boolean;
@@ -228,6 +233,7 @@ export const useStudio = create<State>((set, get) => ({
     keep("kclip-tab", tab);
     set({ tab, query: "", results: [] });
     if (tab === ALL) get().loadAll();
+    else if (tab === FAV) get().loadFavs();
     else get().loadCat(tab);
     if (get().categories.find((c) => c.id === tab)?.kind === "hot") get().loadTrending();
   },
@@ -264,7 +270,25 @@ export const useStudio = create<State>((set, get) => ({
     get().setTab(ALL);
   },
   hidden: load<string[]>("kclip-hidden", []),
-  hide: (id) => set((s) => { const hidden = [...s.hidden, id].slice(-500); keep("kclip-hidden", hidden); return { hidden }; }),
+  hide: (id) => {
+    // 点 × 也告诉后端：猜你喜欢会记住不喜欢的类型
+    const v = Object.values(get().videos).flat().find((x) => x.id === id);
+    post("/api/feedback", { id, title: v?.title, channel: v?.channel }).catch(() => {});
+    set((s) => { const hidden = [...s.hidden, id].slice(-500); keep("kclip-hidden", hidden); return { hidden }; });
+  },
+  // 右键「不喜欢这种」：这一类以后都少推；同时从当前列表里拿掉
+  dislikeType: (v) => {
+    post("/api/feedback", { id: v.id, title: v.ai?.zh_title || v.title, channel: v.channel, type: true }).catch(() => {});
+    set((s) => { const hidden = [...s.hidden, v.id].slice(-500); keep("kclip-hidden", hidden); return { hidden, favs: s.favs.filter((x) => x.id !== v.id) }; });
+    toast("记住了，这类以后少推");
+  },
+  favs: [],
+  loadFavs: async () => { try { set({ favs: await api<Video[]>("/api/favs") }); } catch {} },
+  toggleFav: (v) => {
+    const on = !get().favs.some((x) => x.id === v.id);
+    set((s) => ({ favs: on ? [v, ...s.favs] : s.favs.filter((x) => x.id !== v.id) }));
+    post<Video[]>("/api/fav", { video: v, on }).then((favs) => set({ favs })).catch((e) => { fail(e); get().loadFavs(); });
+  },
   unhideAll: () => { keep("kclip-hidden", []); set({ hidden: [] }); },
 
   picks: [],
@@ -347,8 +371,9 @@ export const useStudio = create<State>((set, get) => ({
       get().pollJobs();
       get().loadSetup();
       api<Health>("/api/health").then((h) => set(pickHealth(h))).catch(() => {});
+      get().loadFavs();
       api<{ picks: Video[] }>("/api/picks").then((p) => p.picks?.length && set({ picks: p.picks })).catch(() => {});
-      const tab = categories.some((c) => c.id === get().tab) ? get().tab : ALL;
+      const tab = get().tab === FAV || categories.some((c) => c.id === get().tab) ? get().tab : ALL;
       get().setTab(tab);
     } catch (e) {
       toast.error(`后端没连上：${(e as Error).message}`);

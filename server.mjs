@@ -27,7 +27,7 @@ const needYtdlp = () => { if (!cfg.ytdlp) throw new Error("没找到 yt-dlp：�
 // ch：官方频道 Shorts 页（最新在前）；q：搜索词；kind:"hot" 的搜索词来自 Melon 实时榜 + theqoo 热帖
 const DEFAULT_CATEGORIES = [
   // 按用户最近真正做过的作品找同类：盯来源频道 + AI 按作品生成搜索词 + 按口味排序（见 refreshTaste / buildMine）
-  { id: "mine", label: "像你做过的", kind: "mine" },
+  { id: "mine", label: "猜你喜欢", kind: "mine" },
   { id: "hot", label: "今日热点", kind: "hot" },
   { id: "issue", label: "韩网话题", q: ["연예인 썰 shorts", "연예계 이슈 shorts", "연예인 레전드 썰 shorts", "연예인 미담 shorts", "방송 레전드 발언 shorts", "예능 비하인드 썰 shorts"] },
   { id: "variety", label: "综艺名场面", ch: ["https://www.youtube.com/@ddeunddeun/shorts", "https://www.youtube.com/@SBSRunningMan/shorts", "https://www.youtube.com/@JTBCVoyage/shorts", "https://www.youtube.com/@workman/shorts", "https://www.youtube.com/@WassupMan/shorts", "https://www.youtube.com/@mmtg_official/shorts", "https://www.youtube.com/@SBSCatch/shorts", "https://www.youtube.com/@mbicnews/shorts"], q: ["예능 레전드 shorts", "예능 웃긴 장면 shorts", "유재석 웃긴 shorts", "런닝맨 레전드 shorts"] },
@@ -40,10 +40,11 @@ const DEFAULT_CATEGORIES = [
 const CATS_VERSION = 3; // 默认栏目改了就加一：没动过栏目的人自动换成新的默认
 const CATS_FILE = path.join(JOBS, "categories.json");
 let categories = (() => { try { const c = JSON.parse(readFileSync(CATS_FILE, "utf8")); if (c.v === CATS_VERSION && Array.isArray(c.list) && c.list.length) return c.list; if (Array.isArray(c.list)) return [...structuredClone(DEFAULT_CATEGORIES), ...c.list.filter((x) => x.custom)]; } catch {} return structuredClone(DEFAULT_CATEGORIES); })();
+for (const c of categories) if (c.kind === "mine") c.label = "猜你喜欢";
 const catOf = (id) => categories.find((c) => c.id === id);
 const saveCats = () => writeFileSync(CATS_FILE, JSON.stringify({ v: CATS_VERSION, list: categories }, null, 1));
 const publicCats = () => categories.map((c) => c.kind === "mine"
-  ? { id: c.id, label: c.label, kind: c.kind, custom: false, sources: (taste.queries || []).map((x) => x.ko), found: (taste.channels || []).map((x) => x.name), scouting: !!tasteBusy }
+  ? { id: c.id, label: c.label, kind: c.kind, custom: false, sources: (feed.pool.length ? feed.pool : taste.queries || []).map((x) => x.ko), found: [...(taste.channels || []), ...feed.channels].map((x) => x.name), scouting: !!tasteBusy || !!poolBusy }
   : { id: c.id, label: c.label, kind: c.kind, custom: !!c.custom, sources: [...(c.q || []), ...(c.ch || [])], found: (scouted[c.id]?.channels || []).map((x) => x.name), scouting: scouting.has(c.id) || queued.has(c.id) });
 // 每行一个：http 开头的是频道/播放列表链接，其余当搜索词
 function addCategory({ label, sources }) {
@@ -109,8 +110,9 @@ let ytCooldownUntil = 0;
 const DANCE = /챌린지|challenge|dance|댄스|안무|직캠|fancam|M\/V|\bMV\b|teaser|티저|trailer|performance|퍼포먼스|OUT NOW|코레오|choreo|#fyp|#추천|cover|커버|무대|stage|엠카|인기가요|음악중심|뮤직뱅크|음방|live clip|라이브 클립|응원법|컨셉|concept|highlight medley|발매|컴백|comeback|릴스|reels|ASMR|vlog|브이로그/i;
 // 标题去掉 #标签 和表情后几乎不剩字的，多半是舞蹈、自拍这类"看脸不看话"的视频
 const titleOk = (t = "") => !DANCE.test(t) && t.replace(/#[^\s#]+/g, "").replace(/[^\p{L}\p{N}]/gu, "").length >= 4;
+// up = 发布时间（毫秒）：搜索列表里没有，只有详情里有；旧缓存没有 up 的重查一次
 const fetchMeta = (v) =>
-  meta.has(v.id)
+  meta.has(v.id) && "up" in meta.get(v.id)
     ? Promise.resolve(meta.get(v.id))
     : Date.now() < ytCooldownUntil
     ? Promise.resolve(null)
@@ -119,7 +121,7 @@ const fetchMeta = (v) =>
           const j = JSON.parse(out);
           const ac = Object.keys(j.automatic_captions || {});
           const orig = (ac.find((k) => k.endsWith("-orig")) || "").replace("-orig", "");
-          const m = { categories: j.categories || [], orig, desc: (j.description || "").replace(/\s+/g, " ").slice(0, 160), duration: j.duration ?? v.duration, likes: j.like_count ?? null, comments: j.comment_count ?? null, views: j.view_count ?? null };
+          const m = { categories: j.categories || [], orig, desc: (j.description || "").replace(/\s+/g, " ").slice(0, 160), duration: j.duration ?? v.duration, likes: j.like_count ?? null, comments: j.comment_count ?? null, views: j.view_count ?? null, up: j.timestamp ? j.timestamp * 1000 : /^d{8}$/.test(j.upload_date || "") ? Date.parse(j.upload_date.replace(/(d{4})(d{2})(d{2})/, "$1-$2-$3")) : null };
           // speech: "ko"=有韩语台词，"none"=没识别到语音，"other"=识别成别的语言（多半是歌）
           m.speech = orig === "ko" ? "ko" : orig ? "other" : "none";
           meta.set(v.id, m);
@@ -285,16 +287,18 @@ async function buildCat(cat) {
     ];
   } else if (c.kind === "mine") {
     const t = await refreshTaste();
-    if (!t.channels.length && !t.queries.length) return [];
+    const qs = pickQueries(await refreshPool(t));
+    const chs = pickChannels(t);
+    if (!qs.length && !chs.length) return [];
     sources = [
-      ...t.channels.map((x) => ({ src: x.url, n: 20, topic: `你用过的频道`, mine: true })),
-      ...t.queries.map((x) => ({ src: shortUrl(x.ko), n: 20, topic: x.like ? `像「${x.like}」` : "" })),
+      ...chs.map((x) => ({ src: x.url, n: 12, mine: !!x.mine, b: x.b })),
+      ...qs.map((q) => ({ src: shortUrl(q.ko), n: 20, q: q.ko, b: q.b })),
     ];
   } else sources = [...(c.q || []).map(shortUrl), ...(c.ch || []), ...(scouted[cat]?.channels || []).map((x) => x.url)].map((src) => ({ src, n: src.includes("search_query=") ? 20 : 12 }));
   const lists = await Promise.allSettled(sources.map(async (s) =>
     (await ytList(s.src, s.n || 12))
       .filter((v) => !s.must || s.must.some((n) => n && (v.title + " " + v.channel).toLowerCase().includes(n.toLowerCase())))
-      .map((v) => ({ ...v, ...(s.topic ? { topic: s.topic } : {}), ...(s.mine ? { fromMine: true } : {}) }))));
+      .map((v) => ({ ...v, ...(s.topic ? { topic: s.topic } : {}), ...(s.mine ? { fromMine: true } : {}), ...(s.q ? { q: s.q, b: s.b } : s.b ? { b: s.b } : {}) }))));
   const seen = new Set();
   const items = lists
     .flatMap((r) => (r.status === "fulfilled" ? r.value : []))
@@ -303,15 +307,13 @@ async function buildCat(cat) {
     .filter(keep)
     .map((v) => ({ ...v, category: cat }))
     .sort((a, b) => b.views - a.views);
-  let rich = c.kind === "mine" ? await enrich(items, 30, { loose: true, max: 90 }) : (await enrich(items, 24)).slice(0, 40);
+  let rich;
   if (c.kind === "mine") {
-    const made = new Set(madeWorks().map((j) => j.vid));
-    // 点赞多、点赞率高的先给 AI 看；做过的不再出现
-    // 你用过的频道的视频优先（这些频道的口味已经被你验证过）；官方大频道往后放
-    const OFFICIAL = /SBS|KBS|MBC|JTBC|tvN|Mnet|채널|공식|official|Entertainment|스브스|런닝맨/i;
-    const heat = (v) => (v.fromMine ? 3e6 : 0) - (OFFICIAL.test(v.channel || "") ? 1e6 : 0) + (v.meta?.likes ?? 0) * 3 + (v.views || 0) * 0.02 + ((v.meta?.likes || 0) / Math.max(v.views || 1, 1)) * 2e6;
-    rich = await rankByTaste(rich.filter((v) => !made.has(v.id)).sort((a, b) => heat(b) - heat(a)), taste);
-  }
+    const pre = feedPrefilter(items);
+    const en = await enrich(pre, 48, { loose: true, max: 90 });
+    rich = await feedRank(en);
+    console.log(`猜你喜欢：抓到 ${lists.reduce((n, r) => n + (r.status === "fulfilled" ? r.value.length : 0), 0)} 条（失败 ${lists.filter((r) => r.status === "rejected").length} 个来源），筛时长后 ${items.length}，粗筛后 ${pre.length}，有台词 ${en.length}，最后 ${rich.length}`);
+  } else rich = (await enrich(items, 24)).slice(0, 40);
   if (rich.length) { cache.set(cat, { at: Date.now(), items: rich }); saveCache(); } // 空结果不缓存，下次重新抓
   else if (cache.has(cat)) return cache.get(cat).items;
   return rich;
@@ -365,27 +367,203 @@ ${works.map((w, i) => `${i + 1}. ${w.title}${w.summary ? `：${w.summary}` : ""}
     return taste;
   })().finally(() => { tasteBusy = null; }));
 }
-// 拿用户做过的作品当例子，让 AI 把候选按口味排序；失败就按播放量
-async function rankByTaste(items, t) {
-  if (!items.length || !t.works.length) return items;
-  const cands = items.slice(0, 50).map((v) => ({ id: v.id, title: v.title, channel: v.channel, views: v.views, likes: v.meta?.likes ?? undefined, fromMine: v.fromMine || undefined, desc: v.meta?.desc?.slice(0, 80) }));
+// ---------- 猜你喜欢：自己学口味的推荐 ----------
+// 不再是 10 个固定搜索词：AI 按做过的作品 + 韩网热议 + Melon 榜生成四类（搞笑/共鸣/学韩语/话题）共约 32 个搜索词，
+// 每次刷新每类挑 4 个轮换着搜；看过的这批下次不再出现，所以刷新是整批换新。
+// 自己学习：哪个词搜出来的视频被 AI 选中、被你做成片 → 加分常用；总选不中的词 → 下次换掉；
+// 你点 × 的视频记成「不喜欢」，告诉 AI 别再推同类；热门结果里反复出现的新频道收进频道池轮换。
+const FEED_FILE = path.join(JOBS, "feed.json");
+let feed = { pool: [], poolAt: 0, poolSig: "", shown: [], dislikes: [], channels: [], ...(() => { try { return JSON.parse(readFileSync(FEED_FILE, "utf8")); } catch { return {}; } })() };
+const saveFeed = () => { try { writeFileSync(FEED_FILE, JSON.stringify(feed, null, 1)); } catch {} };
+// 「像你做过的」= 和做过的作品同格式（创作者/剪辑号切片、上方大标题下方字幕、采访反转、AI 整活），每批保底最多
+const BUCKETS = ["像你做过的", "搞笑", "共鸣", "学韩语", "话题", "动漫"];
+// 韩国原创搞笑动画号（病맛더빙、现实考证动画、짤툰；빵빵이 没台词做不了字幕，不要），2026-11-29 在 YouTube 搜出来播放最高的；不要日本动漫二次配音
+const ANIME_CH = ["@studio_jbbj", "@kieaker", "@Krealityshow", "@jjaltoon", "@재훍영상툰", "@teamuniverse1508"].map((h) => ({ handle: h, name: h, url: `https://www.youtube.com/${h}/shorts` }));
+const qScore = (q) => (q.hits + 1) / (q.uses + 2);
+const shuffle = (a) => a.map((x) => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
+let poolBusy = null;
+function refreshPool(t) {
+  return (poolBusy ||= (async () => {
+    const dead = feed.pool.filter((q) => q.uses >= 3 && !q.hits).length;
+    const allTypes = BUCKETS.every((b) => feed.pool.some((q) => q.b === b));
+    if (allTypes && feed.poolSig === t.sig && Date.now() - feed.poolAt < 24 * 3600e3 && dead < feed.pool.length / 3) return feed.pool;
+    const [hot, artists] = await Promise.all([
+      health.loggedIn === false ? [] : buzz().then((b) => b.topics).catch(() => []),
+      melonHot().then((a) => a.slice(0, 10)).catch(() => []),
+    ]);
+    const used = feed.pool.filter((q) => q.uses).sort((a, b) => qScore(b) - qScore(a));
+    const good = used.filter((q) => q.hits >= 2 && qScore(q) >= 0.3).slice(0, 10);
+    const bad = used.filter((q) => q.uses >= 2 && !q.hits).map((q) => q.ko);
+    try {
+      const r = await askJSON(`你是小红书"韩语学习 + 韩娱"账号的选题编辑，要给 YouTube 韩国 Shorts 生成搜索词。
+这个账号真正做过、数据还行的视频（它的口味）：
+${t.works.map((w) => `- ${w.title}${w.summary ? `：${w.summary.slice(0, 50)}` : ""}${w.channel ? `（${w.channel}）` : ""}`).join("\n")}
+${favNote()}共同点：都是有台词、有梗的短视频，要么好笑（反转、整活、名场面），要么戳中共鸣（大学/职场/家人/恋爱现实），要么能学到一句地道韩语或韩国文化，要么蹭着韩国当下的热点人物和话题；多来自创作者、剪辑号、综艺切片号（上方大标题下方字幕）。
+韩网正在热议（theqoo HOT）：${hot.map((x) => `${x.zh}（${x.ko}）`).join("、") || "暂无"}
+Melon 实时榜热门艺人：${artists.map((a) => a.query).join("、") || "暂无"}
+${good.length ? `之前效果好的词（别重复，可以找相邻方向）：${good.map((q) => q.ko).join("、")}\n` : ""}${bad.length ? `之前搜出来全是不合适视频的词（避开这些方向）：${bad.join("、")}\n` : ""}${dislikeNote()}
+生成 36 个韩文搜索词，六类各 6 个：
+- 像你做过的：和上面作品同一种格式和来源——创作者/剪辑号做的综艺·访谈·街采切片（画面上方大标题、下方字幕）、句句反转的路人采访、拿 AI 整活、大学生现实，最重要
+- 动漫：韩国原创搞笑动画短片（병맛더빙、현실고증 애니、짤툰、웹툰 애니 같은），要韩语台词好笑的，不要日本动漫、不要儿童动画
+- 搞笑：反转、整活、综艺爆笑名场面、创作者情景短剧、AI/科技整活
+- 共鸣：大学生、上班族、家人、恋爱、MBTI、韩国人日常的现实
+- 学韩语：流行语/新造词、方言、敬语和平语、韩国人才懂的说法、韩国文化差异，但要有梗不要讲课
+- 话题：必须用上面的热议话题或热门艺人，搜他们综艺/采访/直播里有台词的片段
+要求：每个 2-5 个词，像韩国人真会搜的，结尾不用加 shorts；方向尽量分散，不要都换汤不换药；不要舞蹈、MV、翻唱、体育、政治、新闻、事故。
+只输出 JSON 数组：[{"ko":"韩文搜索词","b":"像你做过的|搞笑|共鸣|学韩语|话题|动漫","like":"最像哪条作品的短名，≤8 字，没有就空"}]`, { model: "sonnet", effort: "low" }, "[");
+      const fresh = (Array.isArray(r) ? r : []).filter((x) => x?.ko && /[가-힣]/.test(x.ko) && BUCKETS.includes(x.b)).map((x) => ({ ko: String(x.ko).slice(0, 40), b: x.b, like: String(x.like || "").slice(0, 12), uses: 0, hits: 0, last: 0 }));
+      if (fresh.length >= 12) {
+        feed.pool = [...new Map([...good, ...fresh].map((q) => [q.ko, q])).values()].slice(0, 48);
+        feed.poolAt = Date.now();
+        feed.poolSig = t.sig;
+        saveFeed();
+      }
+    } catch (e) { console.warn("猜你喜欢：生成搜索词失败", e.message); }
+    if (!feed.pool.length) feed.pool = (t.queries || []).map((x) => ({ ko: x.ko, b: "像你做过的", like: x.like || "", uses: 0, hits: 0, last: 0 }));
+    return feed.pool;
+  })().finally(() => { poolBusy = null; }));
+}
+// 每类挑 4 个：效果好的多用，刚用过的先歇着，带点随机让每次不一样
+function pickQueries(pool) {
+  const now = Date.now();
+  const out = [];
+  for (const b of BUCKETS) {
+    const list = pool.filter((q) => q.b === b).map((q) => [qScore(q) + Math.random() * 0.6 - (now - q.last < 2 * 3600e3 ? 0.8 : 0), q]).sort((x, y) => y[0] - x[0]);
+    out.push(...list.slice(0, b === "像你做过的" ? 4 : 3).map((x) => x[1]));
+  }
+  for (const q of out) { q.uses++; q.last = now; }
+  saveFeed();
+  return out;
+}
+// 频道：你做过的作品的来源频道全上（你的格式保底）+ 搞笑动画号抽 3 个 + 自己发现的频道按命中率抽 3 个
+function pickChannels(t) {
+  const mineCh = (t.channels || []).map((x) => ({ ...x, b: "像你做过的", mine: true }));
+  const have = new Set(mineCh.map((x) => x.handle.toLowerCase()));
+  const anime = shuffle(ANIME_CH.filter((x) => !have.has(x.handle.toLowerCase()))).slice(0, 3).map((x) => ({ ...x, b: "动漫" }));
+  for (const x of anime) have.add(x.handle.toLowerCase());
+  const learned = feed.channels.filter((x) => !have.has(x.handle.toLowerCase())).map((x) => [(x.hits + 1) / (x.shown + 2) + Math.random() * 0.5, x]).sort((a, b) => b[0] - a[0]).slice(0, 3).map((x) => x[1]);
+  return [...mineCh, ...anime, ...learned];
+}
+const OFFICIAL = /SBS|KBS|MBC|JTBC|tvN|Mnet|채널|공식|official|Entertainment|스브스|런닝맨/i;
+const heatOf = (v) => (v.meta?.likes ?? 0) * 3 + (v.views || 0) * 0.02 + ((v.meta?.likes || 0) / Math.max(v.views || 1, 1)) * 2e6 + (v.fromMine ? 1e6 : 0) - (OFFICIAL.test(v.channel || "") ? 5e5 : 0);
+// 先粗筛：要有点热度；做过的、点过不喜欢的、最近几批给你看过的都不要；同一频道最多 3 条，免得被一个频道刷屏
+function feedPrefilter(items) {
+  const made = new Set(madeWorks().map((j) => j.vid));
+  const disliked = new Set(feed.dislikes.map((d) => d.id));
+  const recent = new Set(feed.shown.flat());
+  const base = items.filter((v) => !made.has(v.id) && !disliked.has(v.id) && (v.views || 0) >= (v.fromMine ? 10000 : 30000) && (v.duration == null || v.duration <= 60)); // 页面默认只看 60 秒以内，超过的抓来也看不到
+  const unseen = base.filter((v) => !recent.has(v.id));
+  const list = unseen.length >= 24 ? unseen : [...unseen, ...base.filter((v) => recent.has(v.id))];
+  const per = new Map();
+  return list.sort((a, b) => b.views - a.views).filter((v) => { const k = (v.handle || v.channel || "").toLowerCase(); const n = per.get(k) || 0; per.set(k, n + 1); return n < 3; });
+}
+async function feedRank(items) {
+  if (!items.length) return items;
+  const t = taste;
+  const sorted = [...items].sort((a, b) => heatOf(b) - heatOf(a));
+  const cands = sorted.slice(0, 60).map((v) => ({ id: v.id, title: v.title, channel: v.channel, views: v.views, likes: v.meta?.likes ?? undefined, speech: v.meta?.speech, b: v.b, days: v.meta?.up ? Math.round((Date.now() - v.meta.up) / 864e5) : undefined, desc: v.meta?.desc?.slice(0, 80) }));
+  const hot = buzzCache.topics.map((x) => x.zh).join("、");
+  let out = sorted;
   try {
-    const r = await askJSON(`这个小红书"韩语学习 + 韩娱"账号最近做过这些视频（它的口味）：
-${t.works.map((w) => `- ${w.title}${w.channel ? `（${w.channel}）` : ""}`).join("\n")}
+    const r = await askJSON(`你是小红书"韩语学习 + 韩娱"账号的选题编辑（观众：18-30 岁中国女生，学韩语、追星、看韩综）。
+它做过这些视频（口味）：${t.works.map((w) => w.title).join("、")}
+${favNote()}${dislikeNote()}韩网正在热议：${hot || "暂无"}
 
-下面是候选的韩国短视频（fromMine=来自它用过的频道）。挑出最像它会做的（同类型、同样有梗有台词、中国观众也看得懂），挑 20-30 条，按像的程度排序。
-优先：点赞多、点赞率高的（likes 相对 views 高说明真受欢迎）；剪辑号做的"上方大标题 + 下方字幕"的综艺/访谈/采访切片；创作者的整活短剧。
-不像的不要选：纯舞蹈/MV/唱歌、太本土看不懂的梗、和这些作品毫无关系的。
-只输出 JSON 数组：[{"id":"候选id","zh":"这条视频的中文小标题（≤14字，小红书风格，标题是英文的也要翻成中文）","why":"最像的那条作品的短名，≤8 个字，比如 AI算月薪、路人采访反转、大学社团"}]
+下面是候选韩国短视频（fromMine=来自它做过作品的频道，格式已经被验证过）。挑 28 条它最可能做、发到小红书会火的，每条归一类：
+- 像你做过的：和它做过的作品同格式——剪辑号/创作者的切片（上方大标题下方字幕）、采访反转、AI 整活、大学生现实；fromMine 的有梗视频优先放这类
+- 动漫：韩国原创搞笑动画（病맛더빙、现实考证动画、짤툰），台词好笑
+- 搞笑：有明确笑点（反转、整活、名场面），不看画面光听台词也好笑
+- 共鸣：大学/职场/家人/恋爱/日常现实，中国女生也会说"太真实了"
+- 学韩语：能学到一句好用的口语、流行语、方言或韩国文化差异
+- 话题：和韩国当下热点人物/话题有关，或中国也熟悉的爱豆/演员/综艺
+days=发布了几天，一年内的优先（小红书上旧梗也行，但太旧的别排前面）；「像你做过的」至少 8 条排最前，「动漫」3-5 条，其余每类 3-6 条；同一频道最多 3 条；点赞多、点赞率高（likes/views）优先。
+不要选：没有梗也没有共鸣的平淡片段、纯舞蹈/MV/唱歌、广告、太本土看不懂的、和点过不喜欢的同类的。
+只输出 JSON 数组，按推荐程度排序：[{"id":"候选id","b":"像你做过的|搞笑|共鸣|学韩语|话题|动漫","zh":"中文小标题（≤14字，小红书风格，英文标题也要翻成中文）","why":"一句话亮点，≤12 字，比如 路人句句反转、韩国大学生现实"}]
 候选：${JSON.stringify(cands)}`, { model: "sonnet", effort: "low" }, "[");
     const byId = new Map(items.map((v) => [v.id, v]));
-    const picked = (Array.isArray(r) ? r : []).filter((x) => byId.has(x?.id)).map((x) => ({ ...byId.get(x.id), ...(x.zh ? { ai: { ...(byId.get(x.id).ai || {}), zh_title: String(x.zh).slice(0, 20) } } : {}), topic: x.why ? `像「${String(x.why).replace(/^像|[「」]/g, "").slice(0, 8)}」` : byId.get(x.id).topic }));
-    if (picked.length < 4) return items;
-    // AI 挑中的排前面，其余同类接在后面（不丢），没挑中的不带"像…"标签
-    const got = new Set(picked.map((v) => v.id));
-    return [...picked, ...items.filter((v) => !got.has(v.id)).map((v) => ({ ...v, topic: v.fromMine ? "你用过的频道" : "" }))];
-  } catch (e) { console.warn("按口味排序失败", e.message); return items; }
+    const picked = (Array.isArray(r) ? r : []).filter((x) => byId.has(x?.id)).map((x) => {
+      const v = byId.get(x.id);
+      const b = BUCKETS.includes(x.b) ? x.b : v.b || "";
+      return { ...v, b, ...(x.zh ? { ai: { ...(v.ai || {}), zh_title: String(x.zh).slice(0, 20) } } : {}), topic: [b, x.why && String(x.why).slice(0, 12)].filter(Boolean).join(" · "), picked: true };
+    });
+    if (picked.length >= 6) {
+      const got = new Set(picked.map((v) => v.id));
+      out = [...picked, ...sorted.filter((v) => !got.has(v.id)).map((v) => ({ ...v, topic: v.b || (v.fromMine ? "你用过的频道" : "") }))];
+    }
+  } catch (e) { console.warn("猜你喜欢：AI 排序失败", e.message); }
+  learnFeed(out);
+  return out;
 }
+// 记账：这一批给你看过了；被 AI 选中的视频给它的搜索词和频道加分；热门里新出现的频道收进频道池
+function learnFeed(list) {
+  feed.shown = [...feed.shown, list.slice(0, 40).map((v) => v.id)].slice(-3);
+  for (const v of list.filter((x) => x.picked)) {
+    const q = v.q && feed.pool.find((x) => x.ko === v.q);
+    if (q) q.hits++;
+  }
+  const mineHandles = new Set((taste.channels || []).map((x) => x.handle.toLowerCase()));
+  for (const v of list.slice(0, 40)) {
+    const h = (v.handle || "").toLowerCase();
+    if (!h.startsWith("@") || mineHandles.has(h) || OFFICIAL.test(v.channel || "")) continue;
+    let ch = feed.channels.find((x) => x.handle.toLowerCase() === h);
+    if (!ch && v.picked && (v.views || 0) >= 100000) feed.channels.push((ch = { handle: v.handle, name: v.channel || v.handle, url: `https://www.youtube.com/${v.handle}/shorts`, hits: 0, shown: 0 }));
+    if (!ch) continue;
+    ch.shown++;
+    if (v.picked) ch.hits++;
+  }
+  // 频道池最多 30 个：看了很多次都没被选中的先踢掉
+  feed.channels = feed.channels.filter((x) => !(x.shown >= 8 && !x.hits)).sort((a, b) => (b.hits + 1) / (b.shown + 2) - (a.hits + 1) / (a.shown + 2)).slice(0, 30);
+  saveFeed();
+}
+// 做成片 = 最强的「喜欢」：那条视频来自的搜索词和频道额外加分（下次制作完成时调用）
+function feedMade(vid, n = 3) {
+  const v = [...cache.values()].flatMap((c) => c.items || []).find((x) => x.id === vid) || favs.find((x) => x.id === vid);
+  if (!v) return;
+  const q = v.q && feed.pool.find((x) => x.ko === v.q);
+  if (q) q.hits += n;
+  const ch = v.handle && feed.channels.find((x) => x.handle.toLowerCase() === v.handle.toLowerCase());
+  if (ch) ch.hits += n;
+  saveFeed();
+}
+// 收藏：点爱心存起来，下次直接从「收藏」里做；也算「喜欢」，猜你喜欢会往这个方向学
+const FAV_FILE = path.join(JOBS, "favorites.json");
+let favs = (() => { try { return JSON.parse(readFileSync(FAV_FILE, "utf8")); } catch { return []; } })();
+function toggleFav(v, on) {
+  if (!v?.id) throw new Error("缺少视频");
+  favs = favs.filter((x) => x.id !== v.id);
+  if (on) {
+    const { picked, ...rest } = v;
+    favs.unshift({ ...rest, favAt: Date.now() });
+    feedMade(v.id, 2);
+    feed.dislikes = feed.dislikes.filter((d) => d.id !== v.id);
+  }
+  writeFileSync(FAV_FILE, JSON.stringify(favs.slice(0, 500), null, 1));
+  return favs;
+}
+const favNote = () => (favs.length ? `它收藏了、打算做的（最能代表口味）：${favs.slice(0, 15).map((v) => v.ai?.zh_title || v.title).join("、")}
+` : "");
+// × = 这条不想看（轻）；右键「不喜欢这种」= 这一类都别推（重）：扣搜索词和频道的分，满了下次换掉；
+// 记成「类型」后 AI 生成搜索词和挑视频时都会避开同类
+function feedDislike({ id, title, channel, type }) {
+  if (!id) return;
+  const old = feed.dislikes.find((d) => d.id === id);
+  if (old && (old.type || !type)) return;
+  const v = [...cache.values()].flatMap((c) => c.items || []).find((x) => x.id === id) || {};
+  feed.dislikes = [...feed.dislikes.filter((d) => d.id !== id), { id: String(id), title: String(v.ai?.zh_title || title || v.title || "").slice(0, 80), channel: String(channel || v.channel || "").slice(0, 40), b: v.b || "", type: !!type, at: Date.now() }].slice(-100);
+  const pen = type ? 3 : 1;
+  const q = v.q && feed.pool.find((x) => x.ko === v.q);
+  if (q) { q.hits = Math.max(0, q.hits - pen); if (type) q.uses += 3; }
+  const ch = v.handle && feed.channels.find((x) => x.handle.toLowerCase() === v.handle.toLowerCase());
+  if (ch && type) ch.shown += 4;
+  if (type) favs = favs.filter((x) => x.id !== id);
+  // 「不喜欢这种」攒够 3 条就让下次刷新重新生成搜索词，马上见效
+  if (type && feed.dislikes.filter((d) => d.type && d.at > feed.poolAt).length >= 3) feed.poolAt = 0;
+  saveFeed();
+}
+const dislikeNote = () => {
+  const t = feed.dislikes.filter((d) => d.type).slice(-12), x = feed.dislikes.filter((d) => !d.type).slice(-8);
+  return `${t.length ? `它明确说「不喜欢这种」的（这一类都别再推，找相反方向）：${t.map((d) => d.title + (d.channel ? `（${d.channel}）` : "")).join("、")}\n` : ""}${x.length ? `它随手划掉的：${x.map((d) => d.title).join("、")}\n` : ""}`;
+};
 
 // 贴链接直接做：不经过发现页，任何 yt-dlp 认识的链接都行
 async function resolveLink(url) {
@@ -683,7 +861,16 @@ async function askJSON(prompt, opts = {}, open = "{") {
 }
 
 async function recommend(cats) {
-  const pool = (await Promise.all(cats.map((c) => discover(c).catch(() => [])))).flat();
+  // 每次都从各栏目里轮着抽、打乱，前几轮挑过的、做过的、点过不喜欢的不再给 AI 看，所以每次重新挑选都是新的一批
+  const lists = await Promise.all(cats.map((c) => discover(c).catch(() => [])));
+  const made = new Set(madeWorks().map((j) => j.vid));
+  const disliked = new Set(feed.dislikes.map((d) => d.id));
+  const recent = new Set((feed.recHist || []).flat());
+  const ok = lists.map((l) => shuffle(l.filter((v) => !made.has(v.id) && !disliked.has(v.id)).slice(0, 40)));
+  const mixed = [];
+  for (let i = 0; mixed.length < 400 && ok.some((l) => i < l.length); i++) for (const l of ok) if (l[i] && !mixed.some((x) => x.id === l[i].id)) mixed.push(l[i]);
+  const unseen = mixed.filter((v) => !recent.has(v.id));
+  const pool = unseen.length >= 24 ? unseen : [...unseen, ...mixed.filter((v) => recent.has(v.id))];
   const list = pool.slice(0, 80).map((v) => ({ id: v.id, title: v.title, channel: v.channel, views: v.views, duration: v.duration, category: catOf(v.category)?.label, speech: v.meta?.speech, desc: v.meta?.desc }));
   const prompt = `你是小红书"韩语学习 + 韩娱"账号的选题编辑。目标观众是小红书上的：韩语学习者、韩国文化爱好者、K-pop 追星族、韩综爱好者（大多是 18–30 岁中国女生）。
 下面是从 YouTube 抓到的、本月播放量高的韩国短视频候选（JSON）。挑出 8 条**放到小红书也会有很多人点赞收藏**的。
@@ -697,7 +884,7 @@ async function recommend(cats) {
 硬性排除：纯舞蹈/纯音乐/MV/舞台直拍（没有台词就没法做字幕；speech 字段="ko" 表示有韩语台词，优先选）、体育（比赛、运动员、奥运等）、政治/时政、负面社会新闻、灾难事故、低俗擦边。
 
 只输出 JSON 数组，不要其他文字；字符串里不要用英文双引号，引用请用「」。每项：{"id":原id,"zh_title":"中文小标题(≤14字，小红书风格)","summary":"一句话讲视频内容","why":"小红书用户为什么会喜欢（点出人群和情绪）","tags":["2-3个标签"],"cover_style":"band|poster|card|reels 之一","score":1-10}
-`+`${taste.works?.length ? `这个账号最近真正做过、代表它口味的视频（优先选同类型的：创作者整活短剧、拿 AI 整活、采访反转、大学生现实、剪辑号的上方标题下方字幕切片）：${taste.works.map((w) => w.title).join("、")}\n` : ""}韩网正在热议（theqoo HOT）：${(await buzz().catch(() => ({ topics: [] }))).topics.map((t) => t.zh).join("、")}
+`+`${favNote()}${dislikeNote()}${taste.works?.length ? `这个账号最近真正做过、代表它口味的视频（优先选同类型的：创作者整活短剧、拿 AI 整活、采访反转、大学生现实、剪辑号的上方标题下方字幕切片）：${taste.works.map((w) => w.title).join("、")}\n` : ""}韩网正在热议（theqoo HOT）：${(await buzz().catch(() => ({ topics: [] }))).topics.map((t) => t.zh).join("、")}
 韩国音源榜最火的艺人（Melon，仅供参考，不要只选音乐内容）：${(await melonHot().catch(() => [])).slice(0, 15).map((a) => a.name).join("、")}
 候选：${JSON.stringify(list)}`;
   const ask = async (p) => {
@@ -713,6 +900,8 @@ async function recommend(cats) {
 （上次输出不是合法 JSON：${e.message}。这次务必输出合法 JSON。）`); }
   const byId = Object.fromEntries(pool.map((v) => [v.id, v]));
   const picks = arr.filter((r) => byId[r.id]).map((r) => ({ ...byId[r.id], ai: r }));
+  feed.recHist = [...(feed.recHist || []), picks.map((v) => v.id)].slice(-4);
+  saveFeed();
   writeFileSync(path.join(JOBS, "picks.json"), JSON.stringify({ at: Date.now(), cats, picks }));
   return picks;
 }
@@ -1224,6 +1413,9 @@ http
       if (req.method !== "GET" && req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) return send(res, 403, { error: "来源不对" });
       if (await tplApi(req, res, u)) return;
       if (await packApi(req, res, u)) return;
+      if (u.pathname === "/api/favs" && req.method === "GET") return send(res, 200, favs);
+      if (u.pathname === "/api/fav" && req.method === "POST") { const b = await body(req); return send(res, 200, toggleFav(b.video, !!b.on)); }
+      if (u.pathname === "/api/feedback" && req.method === "POST") { feedDislike(await body(req)); return send(res, 200, { ok: true }); }
       if (u.pathname === "/api/categories" && req.method === "GET") return send(res, 200, publicCats());
       if (u.pathname === "/api/categories" && req.method === "POST") { const c = addCategory(await body(req)); return send(res, 200, { id: c.id, categories: publicCats() }); }
       if (u.pathname === "/api/categories/delete" && req.method === "POST") { removeCategory((await body(req)).id); return send(res, 200, { categories: publicCats() }); }
@@ -1335,6 +1527,7 @@ ${srt || "（没有）"}`;
           // 同一条视频正在排队或制作时不重复加；做完的可以再做一版（again）
           if (jobs.some((j) => j.vid === it.id && (j.status === "queued" || j.status === "running" || (j.status === "done" && !it.again)))) continue;
           jobs.push({ id, vid: it.id, url: it.url, title: it.title, note: it.note || "", coverStyle: it.coverStyle || "band", accent: it.accent || "", status: "queued", steps: 0, stage: -1, last: "排队中", createdAt: Date.now(), dir: path.join(JOBS, id) });
+          feedMade(it.id);
         }
         saveJobs();
         pump();
