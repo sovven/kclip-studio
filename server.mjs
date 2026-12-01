@@ -111,19 +111,62 @@ const DANCE = /챌린지|challenge|dance|댄스|안무|직캠|fancam|M\/V|\bMV\b
 // 标题去掉 #标签 和表情后几乎不剩字的，多半是舞蹈、自拍这类"看脸不看话"的视频
 const titleOk = (t = "") => !DANCE.test(t) && t.replace(/#[^\s#]+/g, "").replace(/[^\p{L}\p{N}]/gu, "").length >= 4;
 // up = 发布时间（毫秒）：搜索列表里没有，只有详情里有；旧缓存没有 up 的重查一次
-const fetchMeta = (v) =>
-  meta.has(v.id) && "up" in meta.get(v.id)
+// 画面格式：截一帧（最低清晰度的视频流，3 秒处），看上方是不是一条纯黑/纯白底的大标题带、中间是不是正常画面
+// lay=1 就是做过的那种「上方大标题 + 下方字幕」剪辑号格式，0 不是，null 没截到
+const LW = 36, LH = 64;
+function grayLayout(args, input) {
+  if (!cfg.ffmpeg) return Promise.resolve(null);
+  return new Promise((ok) => {
+    const p = spawn(cfg.ffmpeg, ["-v", "error", ...args, "-frames:v", "1", "-vf", `scale=${LW}:${LH}:flags=area,format=gray`, "-f", "rawvideo", "pipe:1"]);
+    if (input) p.stdin.end(input);
+    const out = [];
+    const t = setTimeout(() => p.kill(), 20000);
+    p.stdout.on("data", (d) => out.push(d));
+    p.stderr.on("data", () => {});
+    p.on("error", () => ok(null));
+    p.on("close", () => {
+      clearTimeout(t);
+      const g = Buffer.concat(out);
+      if (g.length !== LW * LH) return ok(null);
+      const flat = (y0, y1) => { let n = 0, c = 0; for (let y = Math.floor(y0 * LH); y < Math.floor(y1 * LH); y++) for (let x = 0; x < LW; x++) { const v = g[y * LW + x]; c++; if (v < 40 || v > 215) n++; } return n / c; };
+      ok(flat(0.02, 0.2) >= 0.6 && flat(0.35, 0.65) < 0.5 ? 1 : 0);
+    });
+  });
+}
+function frameLayout(j) {
+  const fs = (j.formats || []).filter((f) => f.vcodec && f.vcodec !== "none" && /^https?$/.test(f.protocol || "") && f.height).sort((a, b) => a.height - b.height);
+  const url = (fs.find((f) => f.height >= 240) || fs[0])?.url;
+  return url ? grayLayout(["-ss", "3", "-i", url]) : Promise.resolve(null);
+}
+// 截不到帧（YouTube 人机验证时详情查不了）就看 Shorts 竖版封面：只访问图片服务器，不会触发验证。没有竖版封面就算不知道
+const thumbLay = new Map();
+async function thumbLayout(id) {
+  if (thumbLay.has(id)) return thumbLay.get(id);
+  let r = null;
+  for (const n of ["oar2", "oardefault"]) {
+    try {
+      const res = await fetch(`https://i.ytimg.com/vi/${id}/${n}.jpg`, { signal: AbortSignal.timeout(8000) });
+      if (res.ok) { r = await grayLayout(["-i", "pipe:0"], Buffer.from(await res.arrayBuffer())); break; }
+    } catch {}
+  }
+  thumbLay.set(id, r);
+  return r;
+}
+// withLay：猜你喜欢要看画面格式，旧缓存里没有 lay 的重查一次
+const fetchMeta = (v, withLay = false) =>
+  meta.has(v.id) && "up" in meta.get(v.id) && (!withLay || "lay" in meta.get(v.id))
     ? Promise.resolve(meta.get(v.id))
     : Date.now() < ytCooldownUntil
     ? Promise.resolve(null)
     : run(needYtdlp(), ["-J", "--skip-download", "--no-playlist", v.url], { timeout: 60000 })
-        .then((out) => {
+        .then(async (out) => {
           const j = JSON.parse(out);
           const ac = Object.keys(j.automatic_captions || {});
           const orig = (ac.find((k) => k.endsWith("-orig")) || "").replace("-orig", "");
-          const m = { categories: j.categories || [], orig, desc: (j.description || "").replace(/\s+/g, " ").slice(0, 160), duration: j.duration ?? v.duration, likes: j.like_count ?? null, comments: j.comment_count ?? null, views: j.view_count ?? null, up: j.timestamp ? j.timestamp * 1000 : /^d{8}$/.test(j.upload_date || "") ? Date.parse(j.upload_date.replace(/(d{4})(d{2})(d{2})/, "$1-$2-$3")) : null };
+          const m = { categories: j.categories || [], orig, desc: (j.description || "").replace(/\s+/g, " ").slice(0, 160), duration: j.duration ?? v.duration, likes: j.like_count ?? null, comments: j.comment_count ?? null, views: j.view_count ?? null, up: j.timestamp ? j.timestamp * 1000 : /^\d{8}$/.test(j.upload_date || "") ? Date.parse(j.upload_date.replace(/(\d{4})(\d{2})(\d{2})/, "$1-$2-$3")) : null };
           // speech: "ko"=有韩语台词，"none"=没识别到语音，"other"=识别成别的语言（多半是歌）
           m.speech = orig === "ko" ? "ko" : orig ? "other" : "none";
+          if (withLay) m.lay = await frameLayout(j).catch(() => null);
           meta.set(v.id, m);
           return m;
         })
@@ -133,10 +176,10 @@ const fetchMeta = (v) =>
         });
 
 // 有台词才要：舞蹈、MV、挑战、只有标签的标题一律不要；查过详情的必须识别出韩语台词；没查到详情的排在后面
-async function enrich(items, limit = 24, { loose = false, max = 40 } = {}) {
+async function enrich(items, limit = 24, { loose = false, max = 40, lay = false } = {}) {
   const top = items.filter((v) => titleOk(v.title)).slice(0, Math.max(limit, max));
   const look = top.slice(0, limit);
-  for (let i = 0; i < look.length; i += 3) await Promise.all(look.slice(i, i + 3).map(fetchMeta));
+  for (let i = 0; i < look.length; i += lay ? 6 : 3) await Promise.all(look.slice(i, i + (lay ? 6 : 3)).map((v) => fetchMeta(v, lay)));
   saveMeta();
   return top
     .map((v) => ({ ...v, ...(meta.get(v.id) ? { meta: meta.get(v.id), duration: meta.get(v.id).duration } : {}) }))
@@ -310,9 +353,11 @@ async function buildCat(cat) {
   let rich;
   if (c.kind === "mine") {
     const pre = feedPrefilter(items);
-    const en = await enrich(pre, 48, { loose: true, max: 90 });
+    const en0 = await enrich(pre, 60, { loose: true, max: 90, lay: true });
+    for (let i = 0; i < en0.length; i += 8) await Promise.all(en0.slice(i, i + 8).filter((v) => v.meta?.lay == null).map((v) => thumbLayout(v.id)));
+    const en = en0.map((v) => { const l = v.meta?.lay ?? thumbLay.get(v.id); return l === 1 ? { ...v, fmt: true } : l === 0 ? { ...v, notFmt: true } : v; });
     rich = await feedRank(en);
-    console.log(`猜你喜欢：抓到 ${lists.reduce((n, r) => n + (r.status === "fulfilled" ? r.value.length : 0), 0)} 条（失败 ${lists.filter((r) => r.status === "rejected").length} 个来源），筛时长后 ${items.length}，粗筛后 ${pre.length}，有台词 ${en.length}，最后 ${rich.length}`);
+    console.log(`猜你喜欢：抓到 ${lists.reduce((n, r) => n + (r.status === "fulfilled" ? r.value.length : 0), 0)} 条（失败 ${lists.filter((r) => r.status === "rejected").length} 个来源），筛时长后 ${items.length}，粗筛后 ${pre.length}，有台词 ${en.length}，上下字幕格式 ${en.filter((v) => v.fmt).length}，最后 ${rich.length}（格式对的 ${rich.filter((v) => v.fmt).length}）`);
   } else rich = (await enrich(items, 24)).slice(0, 40);
   if (rich.length) { cache.set(cat, { at: Date.now(), items: rich }); saveCache(); } // 空结果不缓存，下次重新抓
   else if (cache.has(cat)) return cache.get(cat).items;
@@ -409,6 +454,7 @@ ${good.length ? `之前效果好的词（别重复，可以找相邻方向）：
 - 共鸣：大学生、上班族、家人、恋爱、MBTI、韩国人日常的现实
 - 学韩语：流行语/新造词、方言、敬语和平语、韩国人才懂的说法、韩国文化差异，但要有梗不要讲课
 - 话题：必须用上面的热议话题或热门艺人，搜他们综艺/采访/直播里有台词的片段
+它最想要的画面格式是剪辑号竖版切片：上方大标题、中间原片、下方字幕。除了动漫，其余五类的词都尽量能搜到这种切片（多用 레전드、모음、반응、썰、인터뷰、예능 같剪辑号标题常用的说法），别搜原创 vlog、广告、直播回放。
 要求：每个 2-5 个词，像韩国人真会搜的，结尾不用加 shorts；方向尽量分散，不要都换汤不换药；不要舞蹈、MV、翻唱、体育、政治、新闻、事故。
 只输出 JSON 数组：[{"ko":"韩文搜索词","b":"像你做过的|搞笑|共鸣|学韩语|话题|动漫","like":"最像哪条作品的短名，≤8 字，没有就空"}]`, { model: "sonnet", effort: "low" }, "[");
       const fresh = (Array.isArray(r) ? r : []).filter((x) => x?.ko && /[가-힣]/.test(x.ko) && BUCKETS.includes(x.b)).map((x) => ({ ko: String(x.ko).slice(0, 40), b: x.b, like: String(x.like || "").slice(0, 12), uses: 0, hits: 0, last: 0 }));
@@ -439,13 +485,13 @@ function pickQueries(pool) {
 function pickChannels(t) {
   const mineCh = (t.channels || []).map((x) => ({ ...x, b: "像你做过的", mine: true }));
   const have = new Set(mineCh.map((x) => x.handle.toLowerCase()));
-  const anime = shuffle(ANIME_CH.filter((x) => !have.has(x.handle.toLowerCase()))).slice(0, 3).map((x) => ({ ...x, b: "动漫" }));
+  const anime = shuffle(ANIME_CH.filter((x) => !have.has(x.handle.toLowerCase()))).slice(0, 2).map((x) => ({ ...x, b: "动漫" }));
   for (const x of anime) have.add(x.handle.toLowerCase());
-  const learned = feed.channels.filter((x) => !have.has(x.handle.toLowerCase())).map((x) => [(x.hits + 1) / (x.shown + 2) + Math.random() * 0.5, x]).sort((a, b) => b[0] - a[0]).slice(0, 3).map((x) => x[1]);
+  const learned = feed.channels.filter((x) => !have.has(x.handle.toLowerCase())).map((x) => [(x.hits + 1) / (x.shown + 2) + (x.fmt || 0) / (x.shown + 1) + Math.random() * 0.5, x]).sort((a, b) => b[0] - a[0]).slice(0, 6).map((x) => x[1]);
   return [...mineCh, ...anime, ...learned];
 }
 const OFFICIAL = /SBS|KBS|MBC|JTBC|tvN|Mnet|채널|공식|official|Entertainment|스브스|런닝맨/i;
-const heatOf = (v) => (v.meta?.likes ?? 0) * 3 + (v.views || 0) * 0.02 + ((v.meta?.likes || 0) / Math.max(v.views || 1, 1)) * 2e6 + (v.fromMine ? 1e6 : 0) - (OFFICIAL.test(v.channel || "") ? 5e5 : 0);
+const heatOf = (v) => (v.meta?.likes ?? 0) * 3 + (v.views || 0) * 0.02 + ((v.meta?.likes || 0) / Math.max(v.views || 1, 1)) * 2e6 + (v.fmt ? 3e6 : 0) + (v.fromMine ? 1e6 : 0) - (OFFICIAL.test(v.channel || "") ? 5e5 : 0);
 // 先粗筛：要有点热度；做过的、点过不喜欢的、最近几批给你看过的都不要；同一频道最多 3 条，免得被一个频道刷屏
 function feedPrefilter(items) {
   const made = new Set(madeWorks().map((j) => j.vid));
@@ -461,7 +507,7 @@ async function feedRank(items) {
   if (!items.length) return items;
   const t = taste;
   const sorted = [...items].sort((a, b) => heatOf(b) - heatOf(a));
-  const cands = sorted.slice(0, 60).map((v) => ({ id: v.id, title: v.title, channel: v.channel, views: v.views, likes: v.meta?.likes ?? undefined, speech: v.meta?.speech, b: v.b, days: v.meta?.up ? Math.round((Date.now() - v.meta.up) / 864e5) : undefined, desc: v.meta?.desc?.slice(0, 80) }));
+  const cands = sorted.slice(0, 60).map((v) => ({ id: v.id, title: v.title, channel: v.channel, views: v.views, likes: v.meta?.likes ?? undefined, speech: v.meta?.speech, fmt: v.fmt ? 1 : v.notFmt ? 0 : undefined, b: v.b, days: v.meta?.up ? Math.round((Date.now() - v.meta.up) / 864e5) : undefined, desc: v.meta?.desc?.slice(0, 80) }));
   const hot = buzzCache.topics.map((x) => x.zh).join("、");
   let out = sorted;
   try {
@@ -469,14 +515,15 @@ async function feedRank(items) {
 它做过这些视频（口味）：${t.works.map((w) => w.title).join("、")}
 ${favNote()}${dislikeNote()}韩网正在热议：${hot || "暂无"}
 
-下面是候选韩国短视频（fromMine=来自它做过作品的频道，格式已经被验证过）。挑 28 条它最可能做、发到小红书会火的，每条归一类：
-- 像你做过的：和它做过的作品同格式——剪辑号/创作者的切片（上方大标题下方字幕）、采访反转、AI 整活、大学生现实；fromMine 的有梗视频优先放这类
+下面是候选韩国短视频。fmt=1 表示已经截图确认是它做过的那种格式（fmt=0 确认不是，没写的是没看出来）：画面上方一条大标题、中间原片、下方字幕的剪辑号/创作者竖版切片——它最想要的就是这种。
+挑 28 条它最可能做、发到小红书会火的：fmt=1 里有梗、有共鸣的尽量都选上并排最前，fmt=0 的最多选 8 条做点缀。每条归一类：
+- 像你做过的：只能放 fmt=1 的——采访反转、AI 整活、大学生现实、综艺名场面这类和它作品同类的
 - 动漫：韩国原创搞笑动画（病맛더빙、现实考证动画、짤툰），台词好笑
 - 搞笑：有明确笑点（反转、整活、名场面），不看画面光听台词也好笑
 - 共鸣：大学/职场/家人/恋爱/日常现实，中国女生也会说"太真实了"
 - 学韩语：能学到一句好用的口语、流行语、方言或韩国文化差异
 - 话题：和韩国当下热点人物/话题有关，或中国也熟悉的爱豆/演员/综艺
-days=发布了几天，一年内的优先（小红书上旧梗也行，但太旧的别排前面）；「像你做过的」至少 8 条排最前，「动漫」3-5 条，其余每类 3-6 条；同一频道最多 3 条；点赞多、点赞率高（likes/views）优先。
+days=发布了几天，一年内的优先（小红书上旧梗也行，但太旧的别排前面）；「像你做过的」至少 8 条排最前，「动漫」最多 4 条，其余类别也优先从 fmt=1 里挑；同一频道最多 3 条；点赞多、点赞率高（likes/views）优先。
 不要选：没有梗也没有共鸣的平淡片段、纯舞蹈/MV/唱歌、广告、太本土看不懂的、和点过不喜欢的同类的。
 只输出 JSON 数组，按推荐程度排序：[{"id":"候选id","b":"像你做过的|搞笑|共鸣|学韩语|话题|动漫","zh":"中文小标题（≤14字，小红书风格，英文标题也要翻成中文）","why":"一句话亮点，≤12 字，比如 路人句句反转、韩国大学生现实"}]
 候选：${JSON.stringify(cands)}`, { model: "sonnet", effort: "low" }, "[");
@@ -491,6 +538,11 @@ days=发布了几天，一年内的优先（小红书上旧梗也行，但太旧
       out = [...picked, ...sorted.filter((v) => !got.has(v.id)).map((v) => ({ ...v, topic: v.b || (v.fromMine ? "你用过的频道" : "") }))];
     }
   } catch (e) { console.warn("猜你喜欢：AI 排序失败", e.message); }
+  {
+    // 确认是上下字幕格式的全放前面；看不出来的随后；确认不是的最多占一点
+    const fmt = out.filter((v) => v.fmt), unk = out.filter((v) => !v.fmt && !v.notFmt && (v.picked || v.fromMine)), not = out.filter((v) => v.notFmt && v.picked);
+    out = [...fmt, ...unk, ...not.slice(0, Math.max(4, Math.floor(fmt.length / 3)))];
+  }
   learnFeed(out);
   return out;
 }
@@ -506,10 +558,11 @@ function learnFeed(list) {
     const h = (v.handle || "").toLowerCase();
     if (!h.startsWith("@") || mineHandles.has(h) || OFFICIAL.test(v.channel || "")) continue;
     let ch = feed.channels.find((x) => x.handle.toLowerCase() === h);
-    if (!ch && v.picked && (v.views || 0) >= 100000) feed.channels.push((ch = { handle: v.handle, name: v.channel || v.handle, url: `https://www.youtube.com/${v.handle}/shorts`, hits: 0, shown: 0 }));
+    if (!ch && ((v.fmt && (v.views || 0) >= 50000) || (v.picked && (v.views || 0) >= 100000))) feed.channels.push((ch = { handle: v.handle, name: v.channel || v.handle, url: `https://www.youtube.com/${v.handle}/shorts`, hits: 0, shown: 0, fmt: 0 }));
     if (!ch) continue;
     ch.shown++;
     if (v.picked) ch.hits++;
+    if (v.fmt) ch.fmt = (ch.fmt || 0) + 1;
   }
   // 频道池最多 30 个：看了很多次都没被选中的先踢掉
   feed.channels = feed.channels.filter((x) => !(x.shown >= 8 && !x.hits)).sort((a, b) => (b.hits + 1) / (b.shown + 2) - (a.hits + 1) / (a.shown + 2)).slice(0, 30);
