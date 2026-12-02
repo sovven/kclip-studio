@@ -1060,12 +1060,24 @@ const copyCaption = (text: string) => { copyText(text).then(() => toast.success(
 const jobTitle = (j: Job) => j.outputs?.summary?.title || j.title;
 const jobDate = (j: Job) => (j.finishedAt ? new Date(j.finishedAt).toLocaleDateString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 
+// 输入框草稿：按作品存在浏览器里，关掉弹窗、收起聊天、切页面、刷新都不会丢；发出去才清空
+function useDraft(key: string) {
+  const read = () => { try { return localStorage.getItem(key) || ""; } catch { return ""; } };
+  const [text, setText] = useState(read);
+  useEffect(() => { setText(read()); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const set = (v: string) => {
+    setText(v);
+    try { if (v) localStorage.setItem(key, v); else localStorage.removeItem(key); } catch { /* 存不了就只留在内存里 */ }
+  };
+  return [text, set] as const;
+}
+
 // 修改意见：按内容只返工对应那一块，不整条重做
 const REVISE_LABEL: Record<string, string> = { subs: "字幕", style: "样式", cut: "剪辑", cover: "封面", caption: "文案" };
 const REVISE_COST: Record<string, string> = { caption: "只改文案，不渲染", cover: "只重出封面", subs: "改字幕后重渲染", style: "改样式后重渲染", cut: "改时长后重渲染" };
 function ReviseBox({ j, onSent }: { j: Job; onSent: () => void }) {
   const { pollJobs, dockChat, setDockChat } = useStudio();
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft(`kclip:revise:${j.id}`);
   const [auto, setAuto] = useState<string[]>([]);
   const [picked, setPicked] = useState<string[] | null>(null);
   const [sending, setSending] = useState(false);
@@ -1082,6 +1094,7 @@ function ReviseBox({ j, onSent }: { j: Job; onSent: () => void }) {
       const d = await r.json();
       if (!r.ok) throw new Error(d.error);
       toast.success("已排队修改，在「制作」页看进度");
+      setText("");
       await pollJobs();
       onSent();
     } catch (e) { toast.error((e as Error).message); }
@@ -1212,7 +1225,7 @@ function ChatPanel({ id, onStarted, className }: { id: string; onStarted?: () =>
   const { pollJobs, jobs, setDockChat, setDockMin } = useStudio();
   const j = jobs.find((x) => x.id === id);
   const [msgs, setMsgs] = useState<ChatMsg[]>(j?.chat || []);
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft(`kclip:chat:${id}`);
   const [busy, setBusy] = useState<"" | "talk" | "go">("");
   const serverSig = `${j?.chat?.length || 0}:${j?.chat?.at(-1)?.at || 0}`;
   useEffect(() => { if (!busy && j?.chat) setMsgs(j.chat); }, [serverSig]); // eslint-disable-line react-hooks/exhaustive-deps
