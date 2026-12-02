@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
-  AlertTriangle, Check, Clapperboard, Compass, Copy, Download, Eye, FileArchive, Film, FolderOpen, GripVertical, LayoutTemplate, Library, Link2, Loader2, LogIn,
+  AlertTriangle, Check, Clapperboard, Compass, Copy, Download, Eye, FileArchive, Film, FolderOpen, GripVertical, Heart, ThumbsDown, EyeOff, LayoutTemplate, Library, Link2, Loader2, LogIn,
   Minus, Monitor, Moon, MoreHorizontal, PenLine, Send, Play, Plus, RotateCw, Search, Settings2, Sparkles, Sun, Trash2, Wrench, X,
 } from "lucide-react";
 import { Dialog } from "radix-ui";
@@ -23,13 +24,13 @@ import { Toaster } from "@/components/ui/sonner";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { TemplatePage } from "@/template/TemplatePage";
-import { ALL, post, useStudio, type Engine, type SetupItem, type CaptionCheck, type ChatMsg, type CoverStyle, type Draft, type Job, type Page, type Theme, type Video } from "@/store";
+import { ALL, FAV, post, useStudio, type Engine, type SetupItem, type CaptionCheck, type ChatMsg, type CoverStyle, type Draft, type Job, type Page, type Theme, type Video } from "@/store";
 
 const COVER: Record<CoverStyle, { label: string; hint: string }> = {
-  band: { label: "黑底大标题", hint: "外研社同款，稳" },
+  band: { label: "黑底大标题", hint: "上下黑底，干净耐看" },
   poster: { label: "大字报", hint: "信息流最抢眼" },
   card: { label: "韩中对照卡", hint: "学习感最强" },
-  reels: { label: "Reels 款", hint: "ins 爆款同款" },
+  reels: { label: "Reels 款", hint: "画面铺满，字压在下方" },
 };
 // 配色预设，和 xhs-bilingual-clip 模板 config.ts 的 PALETTES 一致（黑底上用低饱和高明度色）
 const PALETTES = [
@@ -40,6 +41,13 @@ const PALETTES = [
   { id: "haze", n: "灰蓝", c: "#b0c8d3", zh: "#f3e3d3" },
 ];
 const STAGES = ["下载", "听写", "字幕", "渲染", "封面", "文案"];
+// YouTube 发布时间：一个月内说「N天前」，今年内「M月D日」，更早「2025.08」
+const fmtAge = (t?: number | null) => {
+  if (!t) return "";
+  const d = Math.floor((Date.now() - t) / 864e5), x = new Date(t);
+  return d < 1 ? "今天" : d < 31 ? `${d}天前` : x.getFullYear() === new Date().getFullYear() ? `${x.getMonth() + 1}月${x.getDate()}日` : `${x.getFullYear()}.${String(x.getMonth() + 1).padStart(2, "0")}`;
+};
+const WITHIN: Record<string, string> = { week: "近一周", month: "近一月", year: "近一年" };
 const fmtViews = (n: number) => (!n ? "—" : n >= 1e8 ? `${(n / 1e8).toFixed(1)}亿` : n >= 1e4 ? `${(n / 1e4).toFixed(1)}万` : String(n));
 const fmtDur = (s: number | null) => (s == null ? "" : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`);
 const today = new Date().toLocaleDateString("zh-CN", { month: "long", day: "numeric", weekday: "long" });
@@ -109,10 +117,11 @@ function Empty({ icon, title, text, action }: { icon: React.ReactNode; title: st
 }
 
 /* ============ 侧边栏 ============ */
-const ENGINE_NAME: Record<Engine, string> = { claude: "Claude Code", codex: "Codex" };
+const ENGINE_NAME: Record<Engine, string> = { claude: "Claude Code", codex: "Codex", gemini: "Gemini" };
 
-function AddApiSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
-  const { engine, addApi } = useStudio();
+function AddApiSheet({ open, onOpenChange, forEngine }: { open: boolean; onOpenChange: (o: boolean) => void; forEngine?: Engine }) {
+  const { engine: current, addApi } = useStudio();
+  const engine = forEngine || current;
   const [form, setForm] = useState({ name: "", baseUrl: "", apiKey: "", model: "" });
   const [saving, setSaving] = useState(false);
   const field = (k: keyof typeof form) => ({ value: form[k], onChange: (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value }) });
@@ -123,7 +132,7 @@ function AddApiSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
       await addApi({ engine, ...form });
       setForm({ name: "", baseUrl: "", apiKey: "", model: "" });
       onOpenChange(false);
-      toast.success("API 已添加并切换");
+      toast.success(engine === "gemini" ? "Gemini Key 已添加：要用时在「…」里点它切换" : "API 已添加并切换");
     } catch (err) {
       toast.error((err as Error).message);
     } finally {
@@ -135,14 +144,14 @@ function AddApiSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
       <SheetContent className="w-full border-l-0 sm:max-w-[400px]">
         <SheetHeader>
           <SheetTitle>添加 {ENGINE_NAME[engine]} API</SheetTitle>
-          <SheetDescription>填中转站或官方 API 的地址和 Key。Key 只保存在这台电脑上。</SheetDescription>
+          <SheetDescription>{engine === "gemini" ? "填 Google AI Studio 的 API Key（地址可不填）。Key 只保存在这台电脑上。" : "填中转站或官方 API 的地址和 Key。Key 只保存在这台电脑上。"}</SheetDescription>
         </SheetHeader>
         <form onSubmit={submit} className="flex flex-col gap-4 px-4">
           <label className="grid gap-1.5 text-sm font-medium">名称<Input placeholder="比如：我的中转站" {...field("name")} /></label>
-          <label className="grid gap-1.5 text-sm font-medium">API 地址<Input required placeholder={engine === "codex" ? "https://example.com/v1" : "https://example.com"} {...field("baseUrl")} /></label>
+          <label className="grid gap-1.5 text-sm font-medium">API 地址<Input required={engine !== "gemini"} placeholder={engine === "codex" ? "https://example.com/v1" : engine === "gemini" ? "可不填，默认 Google 官方" : "https://example.com"} {...field("baseUrl")} /></label>
           <label className="grid gap-1.5 text-sm font-medium">API Key<Input required type="password" autoComplete="off" {...field("apiKey")} /></label>
           <label className="grid gap-1.5 text-sm font-medium">模型<Input placeholder="可不填，用默认模型" {...field("model")} /></label>
-          <Button type="submit" disabled={saving}>{saving && <Loader2 className="animate-spin" />}添加并使用</Button>
+          <Button type="submit" disabled={saving}>{saving && <Loader2 className="animate-spin" />}{engine === "gemini" ? "添加" : "添加并使用"}</Button>
         </form>
       </SheetContent>
     </Sheet>
@@ -150,10 +159,22 @@ function AddApiSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
 }
 
 function AgentCard() {
-  const { loggedIn, engine, setEngine, route, setRoute, routes, removeApi } = useStudio();
-  const [adding, setAdding] = useState(false);
+  const { loggedIn, engine, setEngine, route, setRoute, pickLine, routes, removeApi } = useStudio();
+  const [adding, setAdding] = useState<Engine | null>(null);
   const fail = (e: unknown) => toast.error((e as Error).message);
-  const routeLabel = routes[engine].find((r) => r.id === route)?.label;
+  const gem = engine === "gemini";
+  const label0 = (routes[engine] || []).find((r) => r.id === route)?.label;
+  const routeLabel = label0 && (gem ? `Gemini · ${label0}` : label0);
+  const delBtn = (r: { id: string; label: string }) => (
+    <button
+      type="button"
+      aria-label={`删除 ${r.label}`}
+      onClick={(e) => { e.stopPropagation(); removeApi(r.id).catch(fail); }}
+      className="mr-5 ml-auto rounded p-0.5 text-muted-foreground hover:text-destructive"
+    >
+      <Trash2 className="size-3.5" />
+    </button>
+  );
   return (
     <div className="rounded-xl bg-card p-3 text-xs shadow-card">
       <div className="flex items-center gap-2 font-medium">
@@ -175,30 +196,35 @@ function AgentCard() {
             <MoreHorizontal className="size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="end" className="w-56">
-            <DropdownMenuLabel>{ENGINE_NAME[engine]} 线路</DropdownMenuLabel>
-            <DropdownMenuRadioGroup value={route} onValueChange={(r) => r !== route && setRoute(r).catch(fail)}>
-              {routes[engine].map((r) => (
+            {!gem && (
+              <>
+                <DropdownMenuLabel>{ENGINE_NAME[engine]} 线路</DropdownMenuLabel>
+                <DropdownMenuRadioGroup value={route} onValueChange={(r) => r !== route && setRoute(r).catch(fail)}>
+                  {(routes[engine] || []).map((r) => (
+                    <DropdownMenuRadioItem key={r.id} value={r.id} className="group">
+                      <span className="truncate">{r.label}</span>
+                      {r.custom && delBtn(r)}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+                <DropdownMenuItem onSelect={() => setAdding(engine)}><Plus />添加 {ENGINE_NAME[engine]} API</DropdownMenuItem>
+                <DropdownMenuSeparator />
+              </>
+            )}
+            <DropdownMenuLabel>API</DropdownMenuLabel>
+            <DropdownMenuRadioGroup value={gem ? route : ""} onValueChange={(r) => !(gem && r === route) && pickLine("gemini", r).catch(fail)}>
+              {(routes.gemini || []).map((r) => (
                 <DropdownMenuRadioItem key={r.id} value={r.id} className="group">
                   <span className="truncate">{r.label}</span>
-                  {r.custom && (
-                    <button
-                      type="button"
-                      aria-label={`删除 ${r.label}`}
-                      onClick={(e) => { e.stopPropagation(); removeApi(r.id).catch(fail); }}
-                      className="mr-5 ml-auto rounded p-0.5 text-muted-foreground hover:text-destructive"
-                    >
-                      <Trash2 className="size-3.5" />
-                    </button>
-                  )}
+                  {r.custom && delBtn(r)}
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => setAdding(true)}><Plus />添加 API</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setAdding("gemini")}><Plus />添加 API Key</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <AddApiSheet open={adding} onOpenChange={setAdding} />
+      <AddApiSheet open={!!adding} onOpenChange={(o) => !o && setAdding(null)} forEngine={adding || undefined} />
     </div>
   );
 }
@@ -436,7 +462,9 @@ function mix(lists: Video[][]) {
 function PickCard({ v }: { v: Video }) {
   const { openDetail } = useStudio();
   const ai = v.ai!;
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   return (
+    <div className="group/pick relative" onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); }}>
     <motion.button
       layout
       initial={{ opacity: 0, y: 8 }}
@@ -446,7 +474,7 @@ function PickCard({ v }: { v: Video }) {
     >
       <div className="relative aspect-[4/5] w-32 shrink-0 overflow-hidden rounded-2xl bg-muted">
         <Thumb v={v} className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
-        <span className="absolute bottom-1.5 right-1.5 rounded-md bg-black/60 px-1.5 text-[11px] font-medium text-white backdrop-blur">{fmtDur(v.duration)}</span>
+        <span className="absolute bottom-1.5 right-1.5 rounded-md bg-black/60 px-1.5 text-[11px] font-medium text-white backdrop-blur">{fmtDur(v.duration)}{v.meta?.up ? ` · ${fmtAge(v.meta.up)}` : v.within ? ` · ${WITHIN[v.within]}` : ""}</span>
       </div>
       <div className="min-w-0 flex-1 py-1">
         <div className="flex items-center gap-2">
@@ -460,15 +488,59 @@ function PickCard({ v }: { v: Video }) {
         </div>
       </div>
     </motion.button>
+    <FavButton v={v} className="left-[6.5rem] top-5 group-hover/pick:opacity-100" />
+    {menu && <CardMenu v={v} at={menu} onClose={() => setMenu(null)} />}
+    </div>
+  );
+}
+
+// 爱心：收藏起来，下次去「收藏」页签直接做；也是告诉 AI「我喜欢这种」
+function FavButton({ v, className }: { v: Video; className?: string }) {
+  const { favs, toggleFav } = useStudio();
+  const on = favs.some((x) => x.id === v.id);
+  return (
+    <button type="button" onClick={(e) => { e.stopPropagation(); toggleFav(v); }} aria-pressed={on} aria-label={on ? "取消收藏" : "收藏"} title={on ? "取消收藏" : "收藏，下次直接做"}
+      className={cn("absolute grid size-7 place-items-center rounded-full bg-black/55 text-white backdrop-blur transition-opacity hover:bg-black/75 focus-visible:opacity-100", on ? "opacity-100" : "opacity-0", className)}>
+      <Heart className={cn("size-3.5", on && "fill-rose-500 text-rose-500")} />
+    </button>
+  );
+}
+
+// 右键菜单：收藏 / 不感兴趣（只这条）/ 不喜欢这种（这一类都少推，AI 会学）
+function CardMenu({ v, at, onClose }: { v: Video; at: { x: number; y: number }; onClose: () => void }) {
+  const { favs, toggleFav, hide, dislikeType, openDetail } = useStudio();
+  const on = favs.some((x) => x.id === v.id);
+  useEffect(() => {
+    const off = () => onClose();
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("pointerdown", off);
+    window.addEventListener("scroll", off, true);
+    window.addEventListener("resize", off);
+    window.addEventListener("keydown", key);
+    return () => { window.removeEventListener("pointerdown", off); window.removeEventListener("scroll", off, true); window.removeEventListener("resize", off); window.removeEventListener("keydown", key); };
+  }, [onClose]);
+  const item = "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors hover:bg-secondary [&_svg]:size-4 [&_svg]:shrink-0";
+  const act = (f: () => void) => () => { f(); onClose(); };
+  return createPortal(
+    <div role="menu" onPointerDown={(e) => e.stopPropagation()} onContextMenu={(e) => e.preventDefault()} style={{ left: Math.min(at.x, window.innerWidth - 196), top: Math.min(at.y, window.innerHeight - 190) }}
+      className="fixed z-50 w-48 rounded-xl bg-popover p-1 text-popover-foreground shadow-lg ring-1 ring-foreground/10">
+      <button role="menuitem" className={item} onClick={act(() => openDetail(v))}><Play />打开</button>
+      <button role="menuitem" className={item} onClick={act(() => toggleFav(v))}><Heart className={cn(on && "fill-rose-500 text-rose-500")} />{on ? "取消收藏" : "收藏"}</button>
+      <div className="mx-2 my-1 h-px bg-border" />
+      <button role="menuitem" className={item} onClick={act(() => hide(v.id))}><EyeOff />不感兴趣<span className="ml-auto text-[11px] text-muted-foreground">只这条</span></button>
+      <button role="menuitem" className={cn(item, "text-destructive")} onClick={act(() => dislikeType(v))}><ThumbsDown />不喜欢这种<span className="ml-auto text-[11px] text-muted-foreground">AI 会学</span></button>
+    </div>,
+    document.body,
   );
 }
 
 function GalleryCard({ v, label }: { v: Video; label?: string }) {
   const { openDetail, jobs, hide } = useStudio();
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const job = jobs.find((j) => j.vid === v.id && j.status !== "failed");
   const title = v.ai?.zh_title || v.title.replace(/#[^\s#]+/g, "").trim() || v.title;
   return (
-    <motion.div layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="group relative">
+    <motion.div layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="group relative" onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); }}>
       <button onClick={() => openDetail(v)} className="block w-full text-left">
         <div className="relative aspect-[9/16] overflow-hidden rounded-2xl bg-muted shadow-card">
           <Thumb v={v} loading="lazy" className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
@@ -478,6 +550,7 @@ function GalleryCard({ v, label }: { v: Video; label?: string }) {
             <div className="mt-1.5 flex items-center gap-1 text-[11px] text-white/75">
               <Eye className="size-3 shrink-0" /><span className="shrink-0 whitespace-nowrap">{fmtViews(v.views)}</span>
               {v.duration != null && <span className="ml-1.5 shrink-0">{fmtDur(v.duration)}</span>}
+              {v.meta?.up ? <span className="ml-1.5 shrink-0" title={`YouTube 发布于 ${new Date(v.meta.up).toLocaleDateString()}`}>{fmtAge(v.meta.up)}</span> : v.within ? <span className="ml-1.5 shrink-0" title="搜索时只要这个时间段内上传的">{WITHIN[v.within]}</span> : null}
               <span className="ml-auto min-w-0 truncate pl-2">{v.channel}</span>
             </div>
           </div>
@@ -488,6 +561,8 @@ function GalleryCard({ v, label }: { v: Video; label?: string }) {
         </div>
       </button>
       <button onClick={() => hide(v.id)} aria-label="不感兴趣" title="不感兴趣，以后不再出现" className="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur transition-opacity hover:bg-black/75 focus-visible:opacity-100 group-hover:opacity-100"><X className="size-3.5" /></button>
+      <FavButton v={v} className="right-10 top-2 group-hover:opacity-100" />
+      {menu && <CardMenu v={v} at={menu} onClose={() => setMenu(null)} />}
     </motion.div>
   );
 }
@@ -527,14 +602,14 @@ function CategorySheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o
             <Button type="submit" className="w-full rounded-full" disabled={saving}>{saving ? <Loader2 className="animate-spin" /> : <Plus />}添加栏目</Button>
           </form>
           <div>
-            <div className="mb-2 flex items-center text-sm font-semibold">现有栏目<button type="button" onClick={() => { if (window.confirm("恢复成默认的 6 个栏目？你自己加的栏目会被删掉。")) resetCategories().catch(oops); }} className="ml-auto text-xs font-normal text-muted-foreground hover:text-foreground">恢复默认</button></div>
+            <div className="mb-2 flex items-center text-sm font-semibold">现有栏目<button type="button" onClick={() => { if (window.confirm("恢复成默认栏目？你自己加的栏目会被删掉。")) resetCategories().catch(oops); }} className="ml-auto text-xs font-normal text-muted-foreground hover:text-foreground">恢复默认</button></div>
             <ul className="divide-y divide-border rounded-2xl bg-card shadow-card">
               {categories.map((c) => (
                 <li key={c.id} className="flex items-center gap-2 px-3.5 py-2.5 text-sm">
                   <div className="min-w-0 flex-1">
                     <div className="font-medium">{c.label}</div>
-                    <div className="truncate text-xs text-muted-foreground">{c.kind === "hot" ? "Melon 实时榜 + theqoo 热帖，自动更新" : c.sources.map((s) => s.replace(/^https?:\/\/(www\.)?youtube\.com\//, "").replace(/\/shorts$/, "").replace(/ shorts$/, "")).join("、")}</div>
-                    {c.kind !== "hot" && <div className="truncate text-xs text-primary/80">{c.scouting ? "正在找这类内容的频道…" : c.found?.length ? `自动找到的频道：${c.found.join("、")}` : "会自动去找做这类短视频的频道"}</div>}
+                    <div className="truncate text-xs text-muted-foreground">{c.kind === "hot" ? "Melon 实时榜 + theqoo 热帖，自动更新" : c.kind === "fmt" ? "剪辑号竖版切片（上方大标题 + 下方字幕），逐条截图确认格式" : c.kind === "mine" ? `先分析你做过的作品常做哪些题材，按比例找同题材的新视频，再加搞笑 · 共鸣 · 学韩语 · 韩网话题 · 动漫，每次刷新换一整批${c.sources.length ? "：" + c.sources.slice(0, 6).join("、") : ""}` : c.sources.map((s) => s.replace(/^https?:\/\/(www\.)?youtube\.com\//, "").replace(/\/shorts$/, "").replace(/ shorts$/, "")).join("、")}</div>
+                    {c.kind !== "hot" && <div className="truncate text-xs text-primary/80">{c.kind === "mine" ? (c.scouting ? "正在分析你做过的作品…" : c.found?.length ? `盯着你用过的频道：${c.found.join("、")}` : "做过几条作品后会自动开始") : c.scouting ? "正在找这类内容的频道…" : c.found?.length ? `自动找到的频道：${c.found.join("、")}` : "会自动去找做这类短视频的频道"}</div>}
                   </div>
                   <button type="button" aria-label={`删除栏目 ${c.label}`} onClick={() => removeCategory(c.id).catch(oops)} className="p-1 text-muted-foreground/60 hover:text-destructive"><Trash2 className="size-4" /></button>
                 </li>
@@ -548,7 +623,7 @@ function CategorySheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o
 }
 
 function Discover() {
-  const { categories, tab, setTab, videos, loading, loadCat, picks, picking, recommend, query, search, searching, results, resolving, openLink, loggedIn, trending, buzz, hidden, unhideAll, jobs } = useStudio();
+  const { categories, tab, setTab, videos, loading, loadCat, picks, picking, recommend, query, search, searching, results, resolving, openLink, loggedIn, trending, buzz, hidden, unhideAll, jobs, favs } = useStudio();
   const [q, setQ] = useState(query);
   useEffect(() => setQ(query), [query]);
   const [dur, setDur] = useState<"all" | "60">("60");
@@ -560,14 +635,15 @@ function Discover() {
   const { pool, cut } = useMemo(() => {
     const seen = new Set<string>();
     const uniq = (l: Video[]) => l.filter((v) => !seen.has(v.id) && seen.add(v.id));
-    const base = query ? uniq(results) : tab === ALL ? uniq(mix(categories.map((c) => videos[c.id] || []))) : uniq(videos[tab] || []);
+    const base = query ? uniq(results) : tab === FAV ? uniq(favs) : tab === ALL ? uniq(mix(categories.map((c) => videos[c.id] || []))) : uniq(videos[tab] || []);
     let list = base.filter((v) => !hidden.includes(v.id));
     if (dur === "60") list = list.filter((v) => v.duration == null || v.duration <= 60);
     if (hideMade) list = list.filter((v) => !made.has(v.id));
     if (sort === "hot") list = [...list].sort((a, b) => b.views - a.views);
+    else if ((tab === FAV || cat?.kind === "mine" || cat?.kind === "fmt") && !query) { /* 保留服务端按你的口味排好的顺序 */ }
     else if (query || tab !== ALL) list = [...list].sort((a, b) => worth(b) - worth(a));
     return { pool: list, cut: base.length - list.length };
-  }, [query, results, tab, categories, videos, dur, sort, hideMade, hidden, made]);
+  }, [query, results, tab, categories, videos, dur, sort, hideMade, hidden, made, favs]);
   const isLoading = searching || (tab === ALL ? categories.some((c) => loading[c.id]) : !!loading[tab]);
   const labelOf = (v: Video) => (tab === ALL && !query ? categories.find((c) => c.id === v.category)?.label : undefined);
   const submit = (e: React.FormEvent) => {
@@ -596,7 +672,7 @@ function Discover() {
 
       <div className="mb-6 flex items-center gap-1 border-b border-border">
         <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none]" role="tablist">
-          {[{ id: ALL, label: "推荐" }, ...categories].map((c) => {
+          {[{ id: ALL, label: "推荐" }, { id: FAV, label: favs.length ? `收藏 ${favs.length}` : "收藏" }, ...categories].map((c) => {
             const on = !query && tab === c.id;
             return (
               <button key={c.id} role="tab" aria-selected={on} onClick={() => setTab(c.id)} className={cn("relative flex h-10 shrink-0 items-center gap-1.5 px-3 text-[15px] font-medium text-muted-foreground transition-colors hover:text-foreground", on && "text-foreground")}>
@@ -658,11 +734,18 @@ function Discover() {
 
       <section>
         <SectionHead
-          title={query ? `“${query}” 的搜索结果` : tab === ALL ? "全部候选" : cat?.label || ""}
+          title={query ? `“${query}” 的搜索结果` : tab === ALL ? "全部候选" : tab === FAV ? "收藏" : cat?.label || ""}
           sub={isLoading && !pool.length ? "正在从 YouTube 抓取，第一次要等一会儿…" : (
             <span>
               {pool.length} 条{cut > 0 && `，另有 ${cut} 条被筛掉`}
               {hidden.length > 0 && <button onClick={unhideAll} className="ml-2 underline underline-offset-2 hover:text-foreground">恢复 {hidden.length} 条不感兴趣</button>}
+              {!query && cat?.kind === "mine" && cat.profile?.themes?.length ? (
+                <span className="mt-1 block text-foreground/80">
+                  分析了你做过的 {cat.works} 条，你最常做：{cat.profile.themes.map((t) => `${t.name} ×${t.n}`).join(" · ")}
+                  {cat.profile.summary && <span className="block text-muted-foreground">{cat.profile.summary}</span>}
+                </span>
+              ) : null}
+              {!query && cat?.kind === "fmt" && <span className="mt-1 block text-muted-foreground">剪辑号竖版切片：上方大标题、中间原片、下方字幕，逐条截图确认过格式</span>}
             </span>
           )}
           action={
@@ -670,7 +753,7 @@ function Discover() {
               <button onClick={() => setHideMade(!hideMade)} aria-pressed={hideMade} className={cn("flex h-8 items-center gap-1 rounded-full px-3 text-xs font-medium transition-colors", hideMade ? "bg-foreground text-background" : "bg-secondary text-muted-foreground")}>{hideMade && <Check className="size-3.5" />}隐藏已做</button>
               <Segmented value={dur} onChange={setDur} options={[{ v: "60", label: "≤ 60 秒" }, { v: "all", label: "不限时长" }]} />
               <Segmented value={sort} onChange={setSort} options={[{ v: "worth", label: "值得做" }, { v: "hot", label: "播放量" }]} />
-              {!query && tab !== ALL && <Button size="icon-sm" variant="secondary" className="size-8 rounded-full" aria-label="重新抓取" title="重新抓取这个栏目" disabled={!!loading[tab]} onClick={() => loadCat(tab, true)}><RotateCw className={cn(loading[tab] && "animate-spin")} /></Button>}
+              {!query && tab !== ALL && tab !== FAV && <Button size="icon-sm" variant="secondary" className="size-8 rounded-full" aria-label="重新抓取" title="重新抓取这个栏目" disabled={!!loading[tab]} onClick={() => loadCat(tab, true)}><RotateCw className={cn(loading[tab] && "animate-spin")} /></Button>}
             </div>
           }
         />
@@ -679,7 +762,7 @@ function Discover() {
         ) : pool.length ? (
           <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3">{pool.map((v) => <GalleryCard key={v.id} v={v} label={labelOf(v)} />)}</div>
         ) : (
-          <Empty icon={<Compass />} title={query ? "没搜到合适的" : "这里暂时没有视频"} text={cut > 0 ? "都被筛掉了：试试「不限时长」或关掉「隐藏已做」。" : query ? "换个韩文关键词试试，或者直接粘贴视频链接。" : "点右上角的刷新重新抓取，或者在「栏目」里换一批搜索词。"} />
+          <Empty icon={<Compass />} title={query ? "没搜到合适的" : tab === FAV ? "还没有收藏" : "这里暂时没有视频"} text={tab === FAV && !query && !cut ? "看到想做的点卡片上的爱心（或右键「收藏」），都会存在这里，下次直接做。" : cut > 0 ? "都被筛掉了：试试「不限时长」或关掉「隐藏已做」。" : query ? "换个韩文关键词试试，或者直接粘贴视频链接。" : "点右上角的刷新重新抓取，或者在「栏目」里换一批搜索词。"} />
         )}
       </section>
       <CategorySheet open={managing} onOpenChange={setManaging} />
@@ -977,12 +1060,24 @@ const copyCaption = (text: string) => { copyText(text).then(() => toast.success(
 const jobTitle = (j: Job) => j.outputs?.summary?.title || j.title;
 const jobDate = (j: Job) => (j.finishedAt ? new Date(j.finishedAt).toLocaleDateString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 
+// 输入框草稿：按作品存在浏览器里，关掉弹窗、收起聊天、切页面、刷新都不会丢；发出去才清空
+function useDraft(key: string) {
+  const read = () => { try { return localStorage.getItem(key) || ""; } catch { return ""; } };
+  const [text, setText] = useState(read);
+  useEffect(() => { setText(read()); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const set = (v: string) => {
+    setText(v);
+    try { if (v) localStorage.setItem(key, v); else localStorage.removeItem(key); } catch { /* 存不了就只留在内存里 */ }
+  };
+  return [text, set] as const;
+}
+
 // 修改意见：按内容只返工对应那一块，不整条重做
 const REVISE_LABEL: Record<string, string> = { subs: "字幕", style: "样式", cut: "剪辑", cover: "封面", caption: "文案" };
 const REVISE_COST: Record<string, string> = { caption: "只改文案，不渲染", cover: "只重出封面", subs: "改字幕后重渲染", style: "改样式后重渲染", cut: "改时长后重渲染" };
 function ReviseBox({ j, onSent }: { j: Job; onSent: () => void }) {
   const { pollJobs, dockChat, setDockChat } = useStudio();
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft(`kclip:revise:${j.id}`);
   const [auto, setAuto] = useState<string[]>([]);
   const [picked, setPicked] = useState<string[] | null>(null);
   const [sending, setSending] = useState(false);
@@ -999,6 +1094,7 @@ function ReviseBox({ j, onSent }: { j: Job; onSent: () => void }) {
       const d = await r.json();
       if (!r.ok) throw new Error(d.error);
       toast.success("已排队修改，在「制作」页看进度");
+      setText("");
       await pollJobs();
       onSent();
     } catch (e) { toast.error((e as Error).message); }
@@ -1129,7 +1225,7 @@ function ChatPanel({ id, onStarted, className }: { id: string; onStarted?: () =>
   const { pollJobs, jobs, setDockChat, setDockMin } = useStudio();
   const j = jobs.find((x) => x.id === id);
   const [msgs, setMsgs] = useState<ChatMsg[]>(j?.chat || []);
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft(`kclip:chat:${id}`);
   const [busy, setBusy] = useState<"" | "talk" | "go">("");
   const serverSig = `${j?.chat?.length || 0}:${j?.chat?.at(-1)?.at || 0}`;
   useEffect(() => { if (!busy && j?.chat) setMsgs(j.chat); }, [serverSig]); // eslint-disable-line react-hooks/exhaustive-deps
