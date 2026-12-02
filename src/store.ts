@@ -14,6 +14,7 @@ export type Video = {
   topic?: string; // 今日热点里它对应的话题或艺人
   vertical?: boolean;
   meta?: { speech?: "ko" | "none" | "other"; desc?: string; up?: number | null };
+  within?: string;
   ai?: { zh_title: string; summary: string; why: string; tags: string[]; cover_style: CoverStyle; score: number };
 };
 export type CoverStyle = "band" | "poster" | "card" | "reels";
@@ -41,7 +42,7 @@ export type Job = {
   chatBusy?: boolean;
   outputs: { video?: string | null; cover?: string | null; caption?: string | null; summary?: { title?: string; summary?: string; uncertain?: string[] } | null; folder?: string };
 };
-export type Category = { id: string; label: string; kind?: string; custom?: boolean; sources: string[]; found?: string[]; scouting?: boolean };
+export type Category = { id: string; label: string; kind?: string; custom?: boolean; sources: string[]; found?: string[]; scouting?: boolean; works?: number; profile?: { summary?: string; themes: { name: string; n: number; ex?: string; why?: string }[] } | null };
 
 const api = async <T,>(url: string, init?: RequestInit): Promise<T> => {
   const r = await fetch(url, init);

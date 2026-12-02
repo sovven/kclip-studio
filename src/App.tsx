@@ -47,6 +47,7 @@ const fmtAge = (t?: number | null) => {
   const d = Math.floor((Date.now() - t) / 864e5), x = new Date(t);
   return d < 1 ? "今天" : d < 31 ? `${d}天前` : x.getFullYear() === new Date().getFullYear() ? `${x.getMonth() + 1}月${x.getDate()}日` : `${x.getFullYear()}.${String(x.getMonth() + 1).padStart(2, "0")}`;
 };
+const WITHIN: Record<string, string> = { week: "近一周", month: "近一月", year: "近一年" };
 const fmtViews = (n: number) => (!n ? "—" : n >= 1e8 ? `${(n / 1e8).toFixed(1)}亿` : n >= 1e4 ? `${(n / 1e4).toFixed(1)}万` : String(n));
 const fmtDur = (s: number | null) => (s == null ? "" : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`);
 const today = new Date().toLocaleDateString("zh-CN", { month: "long", day: "numeric", weekday: "long" });
@@ -455,7 +456,7 @@ function PickCard({ v }: { v: Video }) {
     >
       <div className="relative aspect-[4/5] w-32 shrink-0 overflow-hidden rounded-2xl bg-muted">
         <Thumb v={v} className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
-        <span className="absolute bottom-1.5 right-1.5 rounded-md bg-black/60 px-1.5 text-[11px] font-medium text-white backdrop-blur">{fmtDur(v.duration)}{v.meta?.up ? ` · ${fmtAge(v.meta.up)}` : ""}</span>
+        <span className="absolute bottom-1.5 right-1.5 rounded-md bg-black/60 px-1.5 text-[11px] font-medium text-white backdrop-blur">{fmtDur(v.duration)}{v.meta?.up ? ` · ${fmtAge(v.meta.up)}` : v.within ? ` · ${WITHIN[v.within]}` : ""}</span>
       </div>
       <div className="min-w-0 flex-1 py-1">
         <div className="flex items-center gap-2">
@@ -531,7 +532,7 @@ function GalleryCard({ v, label }: { v: Video; label?: string }) {
             <div className="mt-1.5 flex items-center gap-1 text-[11px] text-white/75">
               <Eye className="size-3 shrink-0" /><span className="shrink-0 whitespace-nowrap">{fmtViews(v.views)}</span>
               {v.duration != null && <span className="ml-1.5 shrink-0">{fmtDur(v.duration)}</span>}
-              {v.meta?.up && <span className="ml-1.5 shrink-0" title={`YouTube 发布于 ${new Date(v.meta.up).toLocaleDateString()}`}>{fmtAge(v.meta.up)}</span>}
+              {v.meta?.up ? <span className="ml-1.5 shrink-0" title={`YouTube 发布于 ${new Date(v.meta.up).toLocaleDateString()}`}>{fmtAge(v.meta.up)}</span> : v.within ? <span className="ml-1.5 shrink-0" title="搜索时只要这个时间段内上传的">{WITHIN[v.within]}</span> : null}
               <span className="ml-auto min-w-0 truncate pl-2">{v.channel}</span>
             </div>
           </div>
@@ -589,7 +590,7 @@ function CategorySheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o
                 <li key={c.id} className="flex items-center gap-2 px-3.5 py-2.5 text-sm">
                   <div className="min-w-0 flex-1">
                     <div className="font-medium">{c.label}</div>
-                    <div className="truncate text-xs text-muted-foreground">{c.kind === "hot" ? "Melon 实时榜 + theqoo 热帖，自动更新" : c.kind === "mine" ? `按你做过的、收藏的和点掉的自己学口味：像你做过的 · 搞笑 · 共鸣 · 学韩语 · 韩网话题 · 动漫，每次刷新换一整批${c.sources.length ? "：" + c.sources.slice(0, 6).join("、") : ""}` : c.sources.map((s) => s.replace(/^https?:\/\/(www\.)?youtube\.com\//, "").replace(/\/shorts$/, "").replace(/ shorts$/, "")).join("、")}</div>
+                    <div className="truncate text-xs text-muted-foreground">{c.kind === "hot" ? "Melon 实时榜 + theqoo 热帖，自动更新" : c.kind === "fmt" ? "剪辑号竖版切片（上方大标题 + 下方字幕），逐条截图确认格式" : c.kind === "mine" ? `先分析你做过的作品常做哪些题材，按比例找同题材的新视频，再加搞笑 · 共鸣 · 学韩语 · 韩网话题 · 动漫，每次刷新换一整批${c.sources.length ? "：" + c.sources.slice(0, 6).join("、") : ""}` : c.sources.map((s) => s.replace(/^https?:\/\/(www\.)?youtube\.com\//, "").replace(/\/shorts$/, "").replace(/ shorts$/, "")).join("、")}</div>
                     {c.kind !== "hot" && <div className="truncate text-xs text-primary/80">{c.kind === "mine" ? (c.scouting ? "正在分析你做过的作品…" : c.found?.length ? `盯着你用过的频道：${c.found.join("、")}` : "做过几条作品后会自动开始") : c.scouting ? "正在找这类内容的频道…" : c.found?.length ? `自动找到的频道：${c.found.join("、")}` : "会自动去找做这类短视频的频道"}</div>}
                   </div>
                   <button type="button" aria-label={`删除栏目 ${c.label}`} onClick={() => removeCategory(c.id).catch(oops)} className="p-1 text-muted-foreground/60 hover:text-destructive"><Trash2 className="size-4" /></button>
@@ -621,7 +622,7 @@ function Discover() {
     if (dur === "60") list = list.filter((v) => v.duration == null || v.duration <= 60);
     if (hideMade) list = list.filter((v) => !made.has(v.id));
     if (sort === "hot") list = [...list].sort((a, b) => b.views - a.views);
-    else if ((tab === FAV || cat?.kind === "mine") && !query) { /* 保留服务端按你的口味排好的顺序 */ }
+    else if ((tab === FAV || cat?.kind === "mine" || cat?.kind === "fmt") && !query) { /* 保留服务端按你的口味排好的顺序 */ }
     else if (query || tab !== ALL) list = [...list].sort((a, b) => worth(b) - worth(a));
     return { pool: list, cut: base.length - list.length };
   }, [query, results, tab, categories, videos, dur, sort, hideMade, hidden, made, favs]);
@@ -720,6 +721,13 @@ function Discover() {
             <span>
               {pool.length} 条{cut > 0 && `，另有 ${cut} 条被筛掉`}
               {hidden.length > 0 && <button onClick={unhideAll} className="ml-2 underline underline-offset-2 hover:text-foreground">恢复 {hidden.length} 条不感兴趣</button>}
+              {!query && cat?.kind === "mine" && cat.profile?.themes?.length ? (
+                <span className="mt-1 block text-foreground/80">
+                  分析了你做过的 {cat.works} 条，你最常做：{cat.profile.themes.map((t) => `${t.name} ×${t.n}`).join(" · ")}
+                  {cat.profile.summary && <span className="block text-muted-foreground">{cat.profile.summary}</span>}
+                </span>
+              ) : null}
+              {!query && cat?.kind === "fmt" && <span className="mt-1 block text-muted-foreground">剪辑号竖版切片：上方大标题、中间原片、下方字幕，逐条截图确认过格式</span>}
             </span>
           )}
           action={
