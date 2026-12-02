@@ -861,10 +861,10 @@ async function addApi({ engine, name, baseUrl, apiKey, model }) {
   mkdirSync(CLAUDE_API_DIR, { recursive: true });
   saveAuth();
 }
-// Gemini API Key 线路：独立 GEMINI_CLI_HOME，里面的 settings 指定用 Key 登录
+// Gemini API Key 线路：配置放 Gemini 默认的 ~/.gemini（用户同意的例外），settings 指定用 Key 登录
 function geminiEnv() {
   const custom = auth.engine === "gemini" && currentApi();
-  if (!custom) return { ...BASE_ENV, GEMINI_CLI_HOME: cfg.geminiApiDir }; // 配置一律放 D 盘
+  if (!custom) return BASE_ENV;
   const home = cfg.geminiApiDir;
   const dir = path.join(home, ".gemini");
   mkdirSync(dir, { recursive: true });

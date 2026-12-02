@@ -68,8 +68,8 @@ export function createConfig({ ROOT, JOBS }) {
     get claude() { return which("claude"); },
     get codex() { return which("codex"); },
     get gemini() { return first(env("gemini"), isFile(saved.gemini) && saved.gemini, which("gemini")); },
-    // Gemini API Key 线路用的独立目录（GEMINI_CLI_HOME），不动 ~/.gemini 里的 Google 账号登录
-    get geminiApiDir() { return first(env("geminiApiDir"), saved.geminiApiDir, path.join(os.homedir(), ".kclip/gemini-api")); },
+    // Gemini 配置目录（GEMINI_CLI_HOME）：默认就是 Gemini 自己的 ~/.gemini
+    get geminiApiDir() { return first(env("geminiApiDir"), saved.geminiApiDir, os.homedir()); },
     // 官方账号 / 自定义 API 各用一个独立的配置目录，不动 ~/.claude
     get claudeOfficialDir() { return first(env("claudeOfficialDir"), saved.claudeOfficialDir, path.join(os.homedir(), ".kclip/claude-official")); },
     get claudeApiDir() { return first(env("claudeApiDir"), saved.claudeApiDir, path.join(os.homedir(), ".kclip/claude-api")); },
