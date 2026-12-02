@@ -132,7 +132,7 @@ function AddApiSheet({ open, onOpenChange, forEngine }: { open: boolean; onOpenC
       await addApi({ engine, ...form });
       setForm({ name: "", baseUrl: "", apiKey: "", model: "" });
       onOpenChange(false);
-      toast.success("API 已添加并切换");
+      toast.success(engine === "gemini" ? "Gemini Key 已添加：要用时在「…」里点它切换" : "API 已添加并切换");
     } catch (err) {
       toast.error((err as Error).message);
     } finally {
@@ -151,7 +151,7 @@ function AddApiSheet({ open, onOpenChange, forEngine }: { open: boolean; onOpenC
           <label className="grid gap-1.5 text-sm font-medium">API 地址<Input required={engine !== "gemini"} placeholder={engine === "codex" ? "https://example.com/v1" : engine === "gemini" ? "可不填，默认 Google 官方" : "https://example.com"} {...field("baseUrl")} /></label>
           <label className="grid gap-1.5 text-sm font-medium">API Key<Input required type="password" autoComplete="off" {...field("apiKey")} /></label>
           <label className="grid gap-1.5 text-sm font-medium">模型<Input placeholder="可不填，用默认模型" {...field("model")} /></label>
-          <Button type="submit" disabled={saving}>{saving && <Loader2 className="animate-spin" />}添加并使用</Button>
+          <Button type="submit" disabled={saving}>{saving && <Loader2 className="animate-spin" />}{engine === "gemini" ? "添加" : "添加并使用"}</Button>
         </form>
       </SheetContent>
     </Sheet>
@@ -211,7 +211,7 @@ function AgentCard() {
                 <DropdownMenuSeparator />
               </>
             )}
-            <DropdownMenuLabel>Gemini</DropdownMenuLabel>
+            <DropdownMenuLabel>API</DropdownMenuLabel>
             <DropdownMenuRadioGroup value={gem ? route : ""} onValueChange={(r) => !(gem && r === route) && pickLine("gemini", r).catch(fail)}>
               {(routes.gemini || []).map((r) => (
                 <DropdownMenuRadioItem key={r.id} value={r.id} className="group">
@@ -220,7 +220,7 @@ function AgentCard() {
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
-            <DropdownMenuItem onSelect={() => setAdding("gemini")}><Plus />添加 Gemini API Key</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setAdding("gemini")}><Plus />添加 API Key</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

@@ -856,7 +856,8 @@ async function addApi({ engine, name, baseUrl, apiKey, model }) {
   catch { throw new Error("这个 API 地址连不上：检查地址有没有填错、网络是否正常"); }
   const id = `api-${Date.now()}`;
   auth.apis.push({ id, engine: e, name: String(name || "").trim().slice(0, 24) || new URL(url).hostname, baseUrl: url, apiKey: String(apiKey).trim(), model: m });
-  auth.engine = e;
+  // Gemini 只是多一个可选线路：加了 Key 不切换，当前用的线路不变；Claude/Codex 的 API 照旧加完就用
+  if (e !== "gemini") auth.engine = e;
   auth.routes[e] = id;
   mkdirSync(CLAUDE_API_DIR, { recursive: true });
   saveAuth();
