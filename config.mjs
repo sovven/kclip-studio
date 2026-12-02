@@ -30,7 +30,7 @@ export const FONT_FILES = { kr: "NotoSansKR-VF.ttf", sc: "NotoSansSC-VF.ttf" };
 
 // 可以在页面上填的项目：key → 说明
 const EDITABLE = {
-  ytdlp: "file", whisper: "file", whisperModel: "file", skill: "dir", fonts: "dir",
+  ytdlp: "file", whisper: "file", gemini: "file", whisperModel: "file", skill: "dir", fonts: "dir",
   claudeOfficialDir: "any", claudeApiDir: "any", seriesDir: "any",
 };
 
@@ -67,6 +67,9 @@ export function createConfig({ ROOT, JOBS }) {
     },
     get claude() { return which("claude"); },
     get codex() { return which("codex"); },
+    get gemini() { return first(env("gemini"), isFile(saved.gemini) && saved.gemini, which("gemini")); },
+    // Gemini API Key 线路用的独立目录（GEMINI_CLI_HOME），不动 ~/.gemini 里的 Google 账号登录
+    get geminiApiDir() { return first(env("geminiApiDir"), saved.geminiApiDir, path.join(os.homedir(), ".kclip/gemini-api")); },
     // 官方账号 / 自定义 API 各用一个独立的配置目录，不动 ~/.claude
     get claudeOfficialDir() { return first(env("claudeOfficialDir"), saved.claudeOfficialDir, path.join(os.homedir(), ".kclip/claude-official")); },
     get claudeApiDir() { return first(env("claudeApiDir"), saved.claudeApiDir, path.join(os.homedir(), ".kclip/claude-api")); },
@@ -82,7 +85,7 @@ export function createConfig({ ROOT, JOBS }) {
     return [
       { id: "node", label: "Node.js 22+", need: "运行", ok: node >= 22, detail: `v${process.versions.node}`, url: "https://nodejs.org" },
       { id: "ytdlp", label: "yt-dlp", need: "发现、制作", ok: !!cfg.ytdlp, detail: cfg.ytdlp, edit: "ytdlp", cmd: install("winget install yt-dlp.yt-dlp", "brew install yt-dlp", "pipx install yt-dlp"), hint: "找视频、下载视频都靠它" },
-      { id: "ai", label: "AI（Claude Code 或 Codex）", need: "AI 精选、制作、模板", ok: !!(cfg.claude || cfg.codex), detail: [cfg.claude && "claude", cfg.codex && "codex"].filter(Boolean).join(" + "), cmd: "npm i -g @anthropic-ai/claude-code", hint: "装好后在终端运行 claude 登录；或者在左下角「…」里添加自己的 API" },
+      { id: "ai", label: "AI（Claude Code、Codex 或 Gemini）", need: "AI 精选、制作、模板", ok: !!(cfg.claude || cfg.codex || cfg.gemini), detail: [cfg.claude && "claude", cfg.codex && "codex", cfg.gemini && "gemini"].filter(Boolean).join(" + "), cmd: "npm i -g @anthropic-ai/claude-code", hint: "装好后在终端运行 claude 登录；或者在左下角「…」里添加自己的 API" },
       { id: "ffmpeg", label: "ffmpeg", need: "制作、模板", ok: !!(cfg.ffmpeg && cfg.ffprobe), detail: cfg.ffmpeg, cmd: install("winget install Gyan.FFmpeg", "brew install ffmpeg", "sudo apt install ffmpeg"), hint: "装完要重开终端再启动工作台" },
       { id: "whisper", label: "whisper.cpp（听写）", need: "制作", ok: !!cfg.whisper, detail: cfg.whisper, edit: "whisper", cmd: install("", "brew install whisper-cpp", ""), url: "https://github.com/ggml-org/whisper.cpp/releases", hint: install("下载 Release 里的 whisper-bin-x64.zip 解压，把 whisper-cli.exe 的路径填到这里", "", "按仓库说明编译，把 whisper-cli 的路径填到这里") },
       { id: "whisperModel", label: "听写模型（ggml）", need: "制作", ok: !!cfg.whisperModel, detail: cfg.whisperModel, edit: "whisperModel", url: "https://huggingface.co/ggerganov/whisper.cpp/tree/main", hint: "推荐 ggml-large-v3-turbo-q5_0.bin（约 550MB），下载后把文件路径填到这里" },

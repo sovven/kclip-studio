@@ -67,7 +67,7 @@ const applyTheme = (t: Theme) => {
 const savedTheme = (() => { try { return (localStorage.getItem("kclip-theme") as Theme) || "light"; } catch { return "light" as Theme; } })();
 applyTheme(savedTheme);
 
-export type Engine = "claude" | "codex";
+export type Engine = "claude" | "codex" | "gemini";
 export type Route = { id: string; label: string; custom?: boolean };
 export type NewApi = { engine: Engine; name: string; baseUrl: string; apiKey: string; model: string };
 type Health = { loggedIn: boolean; engine: Engine; route: string; routes: Record<Engine, Route[]>; loginCmd: string; loggingIn?: boolean; switched?: string | null };
@@ -103,6 +103,7 @@ type State = {
   saveSetup: (key: string, value: string) => Promise<void>;
   setEngine: (e: Engine) => Promise<void>;
   setRoute: (r: string) => Promise<void>;
+  pickLine: (e: Engine, r: string) => Promise<void>;
   addApi: (a: NewApi) => Promise<void>;
   removeApi: (id: string) => Promise<void>;
   query: string;
@@ -171,7 +172,7 @@ export const useStudio = create<State>((set, get) => ({
   loggedIn: null,
   engine: "claude",
   route: "relay",
-  routes: { claude: [], codex: [] },
+  routes: { claude: [], codex: [], gemini: [] },
   loginCmd: "claude /login",
   loggingIn: false,
   login: async () => {
@@ -203,6 +204,10 @@ export const useStudio = create<State>((set, get) => ({
   setRoute: async (route) => {
     set({ route, loggedIn: null });
     set(pickHealth(await post<Health>("/api/auth-mode", { route })));
+  },
+  pickLine: async (engine, route) => {
+    set({ engine, route, loggedIn: null });
+    set(pickHealth(await post<Health>("/api/auth-mode", { engine, route })));
   },
   addApi: async (a) => set(pickHealth(await post<Health>("/api/apis", a))),
   removeApi: async (id) => set(pickHealth(await post<Health>("/api/apis/delete", { id }))),

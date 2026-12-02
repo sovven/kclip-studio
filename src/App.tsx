@@ -117,10 +117,11 @@ function Empty({ icon, title, text, action }: { icon: React.ReactNode; title: st
 }
 
 /* ============ 侧边栏 ============ */
-const ENGINE_NAME: Record<Engine, string> = { claude: "Claude Code", codex: "Codex" };
+const ENGINE_NAME: Record<Engine, string> = { claude: "Claude Code", codex: "Codex", gemini: "Gemini" };
 
-function AddApiSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
-  const { engine, addApi } = useStudio();
+function AddApiSheet({ open, onOpenChange, forEngine }: { open: boolean; onOpenChange: (o: boolean) => void; forEngine?: Engine }) {
+  const { engine: current, addApi } = useStudio();
+  const engine = forEngine || current;
   const [form, setForm] = useState({ name: "", baseUrl: "", apiKey: "", model: "" });
   const [saving, setSaving] = useState(false);
   const field = (k: keyof typeof form) => ({ value: form[k], onChange: (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value }) });
@@ -143,11 +144,11 @@ function AddApiSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
       <SheetContent className="w-full border-l-0 sm:max-w-[400px]">
         <SheetHeader>
           <SheetTitle>添加 {ENGINE_NAME[engine]} API</SheetTitle>
-          <SheetDescription>填中转站或官方 API 的地址和 Key。Key 只保存在这台电脑上。</SheetDescription>
+          <SheetDescription>{engine === "gemini" ? "填 Google AI Studio 的 API Key（地址可不填）。Key 只保存在这台电脑上。" : "填中转站或官方 API 的地址和 Key。Key 只保存在这台电脑上。"}</SheetDescription>
         </SheetHeader>
         <form onSubmit={submit} className="flex flex-col gap-4 px-4">
           <label className="grid gap-1.5 text-sm font-medium">名称<Input placeholder="比如：我的中转站" {...field("name")} /></label>
-          <label className="grid gap-1.5 text-sm font-medium">API 地址<Input required placeholder={engine === "codex" ? "https://example.com/v1" : "https://example.com"} {...field("baseUrl")} /></label>
+          <label className="grid gap-1.5 text-sm font-medium">API 地址<Input required={engine !== "gemini"} placeholder={engine === "codex" ? "https://example.com/v1" : engine === "gemini" ? "可不填，默认 Google 官方" : "https://example.com"} {...field("baseUrl")} /></label>
           <label className="grid gap-1.5 text-sm font-medium">API Key<Input required type="password" autoComplete="off" {...field("apiKey")} /></label>
           <label className="grid gap-1.5 text-sm font-medium">模型<Input placeholder="可不填，用默认模型" {...field("model")} /></label>
           <Button type="submit" disabled={saving}>{saving && <Loader2 className="animate-spin" />}添加并使用</Button>
@@ -158,10 +159,22 @@ function AddApiSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
 }
 
 function AgentCard() {
-  const { loggedIn, engine, setEngine, route, setRoute, routes, removeApi } = useStudio();
-  const [adding, setAdding] = useState(false);
+  const { loggedIn, engine, setEngine, route, setRoute, pickLine, routes, removeApi } = useStudio();
+  const [adding, setAdding] = useState<Engine | null>(null);
   const fail = (e: unknown) => toast.error((e as Error).message);
-  const routeLabel = routes[engine].find((r) => r.id === route)?.label;
+  const gem = engine === "gemini";
+  const label0 = (routes[engine] || []).find((r) => r.id === route)?.label;
+  const routeLabel = label0 && (gem ? `Gemini · ${label0}` : label0);
+  const delBtn = (r: { id: string; label: string }) => (
+    <button
+      type="button"
+      aria-label={`删除 ${r.label}`}
+      onClick={(e) => { e.stopPropagation(); removeApi(r.id).catch(fail); }}
+      className="mr-5 ml-auto rounded p-0.5 text-muted-foreground hover:text-destructive"
+    >
+      <Trash2 className="size-3.5" />
+    </button>
+  );
   return (
     <div className="rounded-xl bg-card p-3 text-xs shadow-card">
       <div className="flex items-center gap-2 font-medium">
@@ -183,30 +196,35 @@ function AgentCard() {
             <MoreHorizontal className="size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="end" className="w-56">
-            <DropdownMenuLabel>{ENGINE_NAME[engine]} 线路</DropdownMenuLabel>
-            <DropdownMenuRadioGroup value={route} onValueChange={(r) => r !== route && setRoute(r).catch(fail)}>
-              {routes[engine].map((r) => (
+            {!gem && (
+              <>
+                <DropdownMenuLabel>{ENGINE_NAME[engine]} 线路</DropdownMenuLabel>
+                <DropdownMenuRadioGroup value={route} onValueChange={(r) => r !== route && setRoute(r).catch(fail)}>
+                  {(routes[engine] || []).map((r) => (
+                    <DropdownMenuRadioItem key={r.id} value={r.id} className="group">
+                      <span className="truncate">{r.label}</span>
+                      {r.custom && delBtn(r)}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+                <DropdownMenuItem onSelect={() => setAdding(engine)}><Plus />添加 {ENGINE_NAME[engine]} API</DropdownMenuItem>
+                <DropdownMenuSeparator />
+              </>
+            )}
+            <DropdownMenuLabel>Gemini</DropdownMenuLabel>
+            <DropdownMenuRadioGroup value={gem ? route : ""} onValueChange={(r) => !(gem && r === route) && pickLine("gemini", r).catch(fail)}>
+              {(routes.gemini || []).map((r) => (
                 <DropdownMenuRadioItem key={r.id} value={r.id} className="group">
                   <span className="truncate">{r.label}</span>
-                  {r.custom && (
-                    <button
-                      type="button"
-                      aria-label={`删除 ${r.label}`}
-                      onClick={(e) => { e.stopPropagation(); removeApi(r.id).catch(fail); }}
-                      className="mr-5 ml-auto rounded p-0.5 text-muted-foreground hover:text-destructive"
-                    >
-                      <Trash2 className="size-3.5" />
-                    </button>
-                  )}
+                  {r.custom && delBtn(r)}
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => setAdding(true)}><Plus />添加 API</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setAdding("gemini")}><Plus />添加 Gemini API Key</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <AddApiSheet open={adding} onOpenChange={setAdding} />
+      <AddApiSheet open={!!adding} onOpenChange={(o) => !o && setAdding(null)} forEngine={adding || undefined} />
     </div>
   );
 }

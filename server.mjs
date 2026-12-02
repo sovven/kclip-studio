@@ -708,6 +708,7 @@ let health = { loggedIn: null, at: 0 };
 async function routeLoggedIn(engine, route) {
   try {
     if (engine === "codex") { await run("codex", ["login", "status"], { shell: true, timeout: 30000, env: BASE_ENV }); return true; }
+    if (engine === "gemini") return false; // 没有内置线路，有 Key 的走 custom 分支
     const env = route === "official" ? { ...BASE_ENV, CLAUDE_CONFIG_DIR: OFFICIAL_DIR } : BASE_ENV;
     return !!JSON.parse(await run("claude", ["auth", "status"], { shell: true, timeout: 30000, env })).loggedIn;
   } catch (e) {
@@ -727,7 +728,7 @@ async function getHealth(force) {
         if (await routeLoggedIn(e, r)) {
           auth.engine = e; auth.routes[e] = r;
           writeFileSync(AUTH_FILE, JSON.stringify(auth, null, 2));
-          switched = `${e === "codex" ? "Codex" : "Claude Code"} · ${BUILTIN_ROUTES[e].find((x) => x.id === r).label}`;
+          switched = `${ENGINE_LABEL[e]} · ${BUILTIN_ROUTES[e].find((x) => x.id === r).label}`;
           ok = true;
           break;
         }
@@ -735,7 +736,7 @@ async function getHealth(force) {
     }
     health = { loggedIn: ok, at: Date.now(), switched };
   }
-  const loginCmd = auth.engine === "codex" ? "codex login" : auth.routes.claude === "official" ? `$env:CLAUDE_CONFIG_DIR="${OFFICIAL_DIR}"; claude.cmd /login` : "claude.cmd /login";
+  const loginCmd = auth.engine === "codex" ? "codex login" : auth.engine === "gemini" ? "gemini" : auth.routes.claude === "official" ? `$env:CLAUDE_CONFIG_DIR="${OFFICIAL_DIR}"; claude.cmd /login` : "claude.cmd /login";
   const routes = Object.fromEntries(Object.entries(BUILTIN_ROUTES).map(([e, list]) => [e, [...list, ...auth.apis.filter((a) => a.engine === e).map((a) => ({ id: a.id, label: a.name, custom: true }))]]));
   const out = { ...health, engine: auth.engine, route: auth.routes[auth.engine], routes, loginCmd, loggingIn: !!loginProc, canLogin: !custom };
   health.switched = null; // 自动切换只提示一次
@@ -747,12 +748,23 @@ let loginProc = null;
 let userPicked = false; // 用户这次手动选过线路，就别再自动换走
 function startLogin() {
   if (currentApi()) throw new Error("自定义 API 不需要登录，填好 Key 就能用");
+  if (auth.engine === "gemini") throw new Error("Gemini 不支持账号登录了：在左下角「…」里添加 Gemini API Key（aistudio.google.com/apikey 免费申请）");
   if (loginProc) return;
-  const codex = auth.engine === "codex";
-  if (!codex) mkdirSync(OFFICIAL_DIR, { recursive: true });
+  const codex = auth.engine === "codex", gem = auth.engine === "gemini";
+  if (!codex && !gem) mkdirSync(OFFICIAL_DIR, { recursive: true });
+  if (gem) {
+    mkdirSync(GEMINI_HOME, { recursive: true });
+    const f = path.join(GEMINI_HOME, "settings.json");
+    let st = {};
+    try { st = JSON.parse(readFileSync(f, "utf8").replace(/^\uFEFF/, "")); } catch {}
+    if (!st.security?.auth?.selectedType) { st.security = { ...(st.security || {}), auth: { ...(st.security?.auth || {}), selectedType: "oauth-personal" } }; writeFileSync(f, JSON.stringify(st, null, 2)); }
+  }
   const p = codex
     ? spawn("codex", ["login"], { shell: true, windowsHide: true, env: BASE_ENV })
+    : gem
+    ? spawn(geminiBin(), ["-p", "只回复：好", "-o", "json", "--skip-trust"], { cwd: path.join(JOBS, "_tmp"), shell: true, windowsHide: true, env: BASE_ENV })
     : spawn("claude", ["auth", "login", "--claudeai"], { shell: true, windowsHide: true, env: claudeEnv() });
+  if (gem) p.stdin.end("Y\n"); // 「要打开浏览器授权吗？[Y/n]」
   loginProc = p;
   let log = "";
   const keep = (d) => { log = (log + d).slice(-4000); };
@@ -788,13 +800,18 @@ const AUTH_FILE = path.join(JOBS, "auth.json");
 const BUILTIN_ROUTES = {
   claude: [{ id: "relay", label: "中转站" }, { id: "official", label: "官方账号" }],
   codex: [{ id: "default", label: "ChatGPT 账号" }],
+  gemini: [], // 个人 Google 账号登录已被 Google 停用，只能添加 AI Studio 的 API Key
 };
+const ENGINE_LABEL = { claude: "Claude Code", codex: "Codex", gemini: "Gemini" };
+const normEngine = (e) => (e === "codex" || e === "gemini" ? e : "claude");
+const geminiBin = () => cfg.gemini || "gemini";
+const GEMINI_HOME = path.join(process.env.USERPROFILE || process.env.HOME || "", ".gemini");
 const auth = (() => {
   let a = {};
   try { a = JSON.parse(readFileSync(AUTH_FILE, "utf8")); } catch {}
   return {
-    engine: a.engine === "codex" ? "codex" : "claude",
-    routes: { claude: a.routes?.claude || (a.mode === "official" ? "official" : "relay"), codex: a.routes?.codex || "default" },
+    engine: normEngine(a.engine),
+    routes: { claude: a.routes?.claude || (a.mode === "official" ? "official" : "relay"), codex: a.routes?.codex || "default", gemini: a.routes?.gemini && a.routes.gemini !== "default" ? a.routes.gemini : "" },
     apis: Array.isArray(a.apis) ? a.apis : [],
   };
 })();
@@ -815,8 +832,9 @@ const claudeEnv = () => {
   return auth.routes.claude === "official" ? { ...BASE_ENV, CLAUDE_CONFIG_DIR: OFFICIAL_DIR } : BASE_ENV;
 };
 function setRoute({ engine, route }) {
-  if (engine) auth.engine = engine === "codex" ? "codex" : "claude";
-  if (route) {
+  if (engine) auth.engine = normEngine(engine);
+    if (route) {
+    if (auth.engine === "gemini" && !auth.apis.some((a) => a.engine === "gemini" && a.id === route)) throw new Error("先在「…」里添加 Gemini API Key");
     const known = BUILTIN_ROUTES[auth.engine].some((r) => r.id === route) || auth.apis.some((a) => a.engine === auth.engine && a.id === route);
     if (!known) throw new Error("没有这条线路");
     auth.routes[auth.engine] = route;
@@ -827,8 +845,8 @@ function setRoute({ engine, route }) {
 }
 // base_url 和模型名会进命令行（shell: true），只放行安全字符；Key 走环境变量
 async function addApi({ engine, name, baseUrl, apiKey, model }) {
-  const e = engine === "codex" ? "codex" : "claude";
-  const url = String(baseUrl || "").trim().replace(/\/+$/, "");
+  const e = normEngine(engine);
+  const url = String(baseUrl || (e === "gemini" ? "https://generativelanguage.googleapis.com" : "")).trim().replace(/\/+$/, "");
   if (!/^https?:\/\/[A-Za-z0-9.\-:/_]+$/.test(url)) throw new Error("API 地址格式不对，要以 http:// 或 https:// 开头");
   if (!String(apiKey || "").trim()) throw new Error("请填写 API Key");
   const m = String(model || "").trim();
@@ -843,9 +861,21 @@ async function addApi({ engine, name, baseUrl, apiKey, model }) {
   mkdirSync(CLAUDE_API_DIR, { recursive: true });
   saveAuth();
 }
+// Gemini API Key 线路：独立 GEMINI_CLI_HOME，里面的 settings 指定用 Key 登录
+function geminiEnv() {
+  const custom = auth.engine === "gemini" && currentApi();
+  if (!custom) return BASE_ENV;
+  const home = cfg.geminiApiDir;
+  const dir = path.join(home, ".gemini");
+  mkdirSync(dir, { recursive: true });
+  const f = path.join(dir, "settings.json");
+  if (!existsSync(f)) writeFileSync(f, JSON.stringify({ security: { auth: { selectedType: "gemini-api-key" } }, privacy: { usageStatisticsEnabled: false } }));
+  return { ...BASE_ENV, GEMINI_CLI_HOME: home, GEMINI_API_KEY: custom.apiKey, ...(/generativelanguage\.googleapis\.com/.test(custom.baseUrl) ? {} : { GOOGLE_GEMINI_BASE_URL: custom.baseUrl }) };
+}
 function removeApi(id) {
   auth.apis = auth.apis.filter((a) => a.id !== id);
-  for (const e of Object.keys(auth.routes)) if (auth.routes[e] === id) auth.routes[e] = BUILTIN_ROUTES[e][0].id;
+  for (const e of Object.keys(auth.routes)) if (auth.routes[e] === id) auth.routes[e] = BUILTIN_ROUTES[e][0]?.id || "";
+  if (auth.engine === "gemini" && !auth.routes.gemini) auth.engine = "claude"; // Gemini 的 Key 删光了就回到 Claude
   saveAuth();
 }
 const runClaude = (prompt, { cwd = ROOT, onLine, model, web, effort, onSpawn } = {}) =>
@@ -923,23 +953,64 @@ const runCodex = (prompt, { cwd = ROOT, onLine, web, effort, onSpawn } = {}) =>
       else rej(new Error(`codex exit ${code}: ${(failure || errOut).slice(-500)}`));
     });
   });
+// Gemini CLI：纯文字任务只读（plan 模式），做视频时自动批准工具（yolo），只能看作品文件夹和出片模板；返回值同 claude json 形
+const runGemini = (prompt, { cwd = ROOT, onLine, web, onSpawn } = {}) =>
+  new Promise((res, rej) => {
+    const custom = currentApi();
+    const args = ["-o", onLine ? "stream-json" : "json", "--skip-trust", "-p", "\"\""];
+    if (custom?.model) args.push("-m", custom.model);
+    if (onLine) args.push("--approval-mode", "yolo", "--include-directories", [cfg.skill, cfg.skillModules].filter(Boolean).join(","));
+    else if (!web) args.push("--approval-mode", "plan");
+    const p = spawn(geminiBin(), args, { cwd, shell: true, windowsHide: true, env: withTmp(geminiEnv(), onLine ? cwd : path.join(JOBS, "_tmp")) });
+    onSpawn?.(p);
+    p.stdin.end(prompt); // 提示词走 stdin（-p 给空串，CLI 会把 stdin 当提示词）
+    let buf = "", all = "", text = "", errOut = "", failure = "";
+    const onEvent = (line) => {
+      onLine?.(line);
+      try {
+        const ev = JSON.parse(line);
+        if (ev.type === "message" && ev.role === "assistant" && ev.content) text = ev.delta ? text + ev.content : ev.content;
+        if (ev.type === "error") failure = ev.message || ev.error?.message || JSON.stringify(ev).slice(0, 300);
+        if (ev.type === "result" && ev.status && ev.status !== "success") failure = ev.error?.message || failure || "Gemini 调用失败";
+      } catch {}
+    };
+    p.stdout.on("data", (d) => {
+      all += d;
+      if (!onLine) return;
+      buf += d;
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) { onEvent(buf.slice(0, i)); buf = buf.slice(i + 1); }
+    });
+    p.stderr.on("data", (d) => { errOut = (errOut + d).slice(-4000); onLine?.(JSON.stringify({ type: "stderr", text: String(d) })); });
+    p.on("close", (code) => {
+      if (onLine) {
+        if (buf.trim()) onEvent(buf.trim());
+        if (code === 0 && !failure) return res(JSON.stringify({ result: text, is_error: false }));
+        return rej(new Error(`gemini exit ${code}: ${(failure || errOut).slice(-500)}`));
+      }
+      let o = null;
+      try { o = JSON.parse(all.slice(all.indexOf("{"))); } catch {}
+      if (code === 0 && o && !o.error) return res(JSON.stringify({ result: o.response || "", is_error: false }));
+      rej(new Error(`gemini exit ${code}: ${(o?.error?.message || errOut || all).slice(-500)}`));
+    });
+  });
 // 出错时给人话：线路名 + 原因 + 下一步，不把 CLI 的原始日志甩给用户
 const routeName = () => {
   const custom = currentApi();
   if (custom) return `「${custom.label || custom.name || "自定义 API"}」`;
-  return auth.engine === "codex" ? "Codex" : auth.routes.claude === "relay" ? "Claude 中转站" : "Claude 官方账号";
+  return auth.engine === "codex" ? "Codex" : auth.engine === "gemini" ? "Gemini" : auth.routes.claude === "relay" ? "Claude 中转站" : "Claude 官方账号";
 };
 function friendlyError(raw) {
   const s = String(raw || "");
   const r = routeName();
   if (/insufficient.{0,10}balance|余额不足|billing_error|\b402\b|credit balance/i.test(s)) return `${r}余额不足：充值后再试，或在左下角换一条线路`;
-  if (/\b401\b|invalid.{0,12}(api.?key|token|x-api-key)|authentication_error|Failed to authenticate|not logged in|Please run \/login|未登录/i.test(s)) return `${r}登录失效或 Key 不对：点顶部「一键登录」，或在左下角「…」里改 Key`;
-  if (/\b429\b|rate.?limit|usage.?limit|quota|limit reached|额度/i.test(s)) return `${r}额度用完或请求太频繁：稍后再试，或换一条线路`;
+  if (/\b401\b|invalid.{0,12}(api.?key|token|x-api-key)|authentication_error|Failed to authenticate|not logged in|Please run \/login|API key not valid|API_KEY_INVALID|未登录/i.test(s)) return `${r}登录失效或 Key 不对：点顶部「一键登录」，或在左下角「…」里改 Key`;
+  if (/\b429\b|rate.?limit|usage.?limit|quota|limit reached|RESOURCE_EXHAUSTED|额度/i.test(s)) return `${r}额度用完或请求太频繁：稍后再试，或换一条线路`;
   if (/ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|getaddrinfo|fetch failed|stream disconnected|network error|unable to connect/i.test(s)) return `连不上${r}的服务器：检查网络，或 API 地址是否填对`;
   if (/overloaded|\b529\b|\b50[0-4]\b|server error/i.test(s)) return `${r}服务器繁忙：稍后再试`;
-  if (/not recognized|ENOENT|command not found|不是内部或外部命令/i.test(s)) return `没找到${auth.engine === "codex" ? "Codex" : "Claude Code"} 命令行：点左下角「环境」按提示安装`;
+  if (/not recognized|ENOENT|command not found|不是内部或外部命令/i.test(s)) return `没找到${ENGINE_LABEL[auth.engine]} 命令行：点左下角「环境」按提示安装`;
   const m = s.match(/"result":"((?:[^"\\]|\\.)*)"/);
-  return (m ? m[1].replace(/\\n/g, " ") : s.replace(/^(claude|codex) exit -?\d+:\s*/, "")).slice(0, 160) || "AI 调用失败";
+  return (m ? m[1].replace(/\\n/g, " ") : s.replace(/^(claude|codex|gemini) exit -?\d+:\s*/, "")).slice(0, 160) || "AI 调用失败";
 }
 const agent = async (prompt, opts = {}) => {
   // 文字类任务（选题、检查、对话）最多等 2 分钟（联网查资料 4 分钟）：CLI 连不上时会自己反复重试好几分钟，不能让用户干等
@@ -947,7 +1018,7 @@ const agent = async (prompt, opts = {}) => {
   const o2 = { ...opts, onSpawn: (p) => { proc = p; opts.onSpawn?.(p); } };
   if (!opts.onLine) timer = setTimeout(() => { timedOut = true; killTree(proc); }, opts.web ? 240000 : 120000);
   let out;
-  try { out = await (auth.engine === "codex" ? runCodex(prompt, o2) : runClaude(prompt, o2)); }
+  try { out = await (auth.engine === "codex" ? runCodex(prompt, o2) : auth.engine === "gemini" ? runGemini(prompt, o2) : runClaude(prompt, o2)); }
   catch (e) { throw new Error(timedOut ? `${routeName()}太久没回应：可能是网络或这条线路的问题，稍后再试或换一条线路` : friendlyError(e.message)); }
   finally { clearTimeout(timer); }
   if (!opts?.onLine) {
@@ -1364,6 +1435,9 @@ async function pump() {
               if (c.type === "text" && c.text.trim()) j.last = c.text.trim().slice(0, 120);
             }
           }
+          // Gemini 的事件格式
+          if (ev.type === "tool_use") track(JSON.stringify(ev.parameters || {}), ev.parameters?.description || ev.parameters?.command?.slice?.(0, 120) || ev.tool_name);
+          if (ev.type === "message" && ev.role === "assistant" && !ev.delta && ev.content?.trim()) j.last = ev.content.trim().slice(0, 120);
           // Codex 的事件格式
           if (ev.type === "item.started" && ev.item?.type === "command_execution") track(ev.item.command || "", String(ev.item.command || "").slice(0, 120));
           if (ev.type === "item.completed" && ev.item?.type === "file_change") track(JSON.stringify(ev.item.changes || []), "修改文件");
