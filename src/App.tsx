@@ -6,7 +6,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-
 import { CSS } from "@dnd-kit/utilities";
 import {
   AlertTriangle, Check, Clapperboard, Compass, Copy, Download, Eye, FileArchive, Film, FolderOpen, GripVertical, Heart, ThumbsDown, EyeOff, LayoutTemplate, Library, Link2, Loader2, LogIn,
-  Minus, Monitor, Moon, MoreHorizontal, PenLine, Send, Play, Plus, RotateCw, Search, Settings2, Sparkles, Sun, Trash2, Wrench, X,
+  Minus, Monitor, Moon, MoreHorizontal, PenLine, Send, Play, Plus, RotateCw, Search, Settings2, Sparkles, Sun, Trash2, Wrench, X, BookOpen, History,
 } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { toast } from "sonner";
@@ -295,6 +295,36 @@ function SetupSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
   );
 }
 
+// 更新日志：工作台每次改了什么（docs/CHANGELOG.md），最新的在最上面
+type ChangeDay = { date: string; items: string[] };
+function ChangelogSheet({ open, onOpenChange, days }: { open: boolean; onOpenChange: (o: boolean) => void; days: ChangeDay[] }) {
+  const fmt = (d: string) => { const m = d.match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[1]}年${+m[2]}月${+m[3]}日` : d; };
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent className="w-full overflow-y-auto border-l-0 sm:max-w-[460px]">
+        <SheetHeader>
+          <SheetTitle>更新日志</SheetTitle>
+          <SheetDescription>工作台每次改了什么，最新的在最上面。</SheetDescription>
+        </SheetHeader>
+        <div className="space-y-5 px-4 pb-6">
+          {!days.length && <div className="text-xs text-muted-foreground">还没有更新记录。</div>}
+          {days.map((d, i) => (
+            <section key={d.date}>
+              <div className="mb-1.5 flex items-center gap-2 text-[13px] font-semibold">
+                {fmt(d.date)}
+                {i === 0 && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">最新</span>}
+              </div>
+              <ul className="space-y-1.5 rounded-2xl bg-card p-3 text-[13px] leading-relaxed shadow-card">
+                {d.items.map((t, k) => <li key={k} className="flex gap-2"><span className="mt-[9px] size-1 shrink-0 rounded-full bg-muted-foreground/60" /><span>{t}</span></li>)}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
 // 经验本：后台自己学，这里只是给你看、改、删、置顶；平时不用打开
 type Lesson = { id: string; rule: string; why: string; hits: number; pinned: boolean; at: number };
 type LessonLog = { at: number; action: "add" | "merge" | "skip" | "error"; rule?: string; why: string; src?: { title?: string; text?: string } };
@@ -309,7 +339,7 @@ function LessonsSheet({ open, onOpenChange, data, setData }: { open: boolean; on
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="w-full overflow-y-auto border-l-0 sm:max-w-[460px]">
         <SheetHeader>
-          <SheetTitle>更新</SheetTitle>
+          <SheetTitle>经验本</SheetTitle>
           <SheetDescription>你每次纠正，它会自己判断值不值得记住；记住的规则，Claude 和 Codex 以后做视频都会遵守。学歪了就删掉或改一下。</SheetDescription>
         </SheetHeader>
         <div className="space-y-4 px-4 pb-6">
@@ -382,6 +412,9 @@ function Sidebar() {
   const [setupOpen, setSetupOpen] = useState(false);
   const [lessonsOpen, setLessonsOpen] = useState(false);
   const [lessonData, setLessonData] = useLessons();
+  const [logOpen, setLogOpen] = useState(false);
+  const [changes, setChanges] = useState<ChangeDay[]>([]);
+  useEffect(() => { fetch("/api/changelog").then((r) => r.json()).then(setChanges).catch(() => {}); }, []);
   useEffect(() => { const o = () => setLessonsOpen(true); window.addEventListener("open-lessons", o); return () => window.removeEventListener("open-lessons", o); }, []);
   // 第一次打开且连找视频都做不了时，直接把环境面板弹出来
   useEffect(() => { if (setup?.items.some((i) => i.id === "ytdlp" && !i.ok)) setSetupOpen(true); }, [setup?.platform]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -426,10 +459,15 @@ function Sidebar() {
         </button>
         <SetupSheet open={setupOpen} onOpenChange={setSetupOpen} />
         <button onClick={() => setLessonsOpen(true)} className="-mt-2 flex w-full items-center gap-2 rounded-[10px] px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground">
-          <Sparkles className="size-3.5" />更新
+          <BookOpen className="size-3.5" />经验本
           <span className="ml-auto">{lessonData.rules.length ? `${lessonData.rules.length} 条` : "还没有"}</span>
         </button>
         <LessonsSheet open={lessonsOpen} onOpenChange={setLessonsOpen} data={lessonData} setData={setLessonData} />
+        <button onClick={() => setLogOpen(true)} className="-mt-2 flex w-full items-center gap-2 rounded-[10px] px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground">
+          <History className="size-3.5" />更新
+          <span className="ml-auto">{changes[0]?.date ? changes[0].date.slice(5).replace("-", "/") : ""}</span>
+        </button>
+        <ChangelogSheet open={logOpen} onOpenChange={setLogOpen} days={changes} />
         <div className="flex items-center justify-between px-1">
           <span className="text-xs text-muted-foreground">外观</span>
           <Segmented<Theme>

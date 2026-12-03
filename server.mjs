@@ -1684,6 +1684,18 @@ ${srt || "（没有）"}`;
       if (u.pathname === "/api/picks") { try { const saved = JSON.parse(readFileSync(path.join(JOBS, "picks.json"), "utf8")); return send(res, 200, { ...saved, picks: await withRealThumbs(saved.picks) }); } catch { return send(res, 200, { picks: [] }); } }
       if (u.pathname === "/api/retry" && req.method === "POST") { const { id } = await body(req); const j = jobs.find((x) => x.id === id); if (j && j.status === "failed") { Object.assign(j, { status: "queued", error: undefined, steps: 0, stage: -1, last: "排队中" }); saveJobs(); pump(); } return send(res, 200, { ok: true }); }
       if (u.pathname === "/api/revise" && req.method === "POST") { await reviseJob(await body(req)); return send(res, 200, { ok: true }); }
+      // 更新日志：读 docs/CHANGELOG.md，「## 日期」分组，「- 」每条
+      if (u.pathname === "/api/changelog") {
+        let md = "";
+        try { md = readFileSync(path.join(ROOT, "docs", "CHANGELOG.md"), "utf8"); } catch {}
+        const out = [];
+        for (const line of md.split(/\r?\n/)) {
+          const h = line.match(/^##\s+(.+)/);
+          if (h) out.push({ date: h[1].trim(), items: [] });
+          else if (/^-\s+/.test(line) && out.length) out.at(-1).items.push(line.replace(/^-\s+/, "").trim());
+        }
+        return send(res, 200, out);
+      }
       if (u.pathname === "/api/lessons" && req.method === "GET") return send(res, 200, { rules: rankedRules(), log: lessons.log });
       if (u.pathname === "/api/lessons" && req.method === "POST") {
         // 经验本用户说了算：改、删、置顶、手动加
