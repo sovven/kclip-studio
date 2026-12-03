@@ -1101,6 +1101,7 @@ function ReviseBox({ j, onSent }: { j: Job; onSent: () => void }) {
     setSending(false);
   };
   const history = j.revisions || [];
+  const [allRev, setAllRev] = useState(false);
   return (
     <div className="rounded-2xl border border-border/70 p-3">
       <div className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold">
@@ -1122,9 +1123,16 @@ function ReviseBox({ j, onSent }: { j: Job; onSent: () => void }) {
       </div>
       {history.length > 0 && (
         <ul className="mt-2 space-y-1 border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
-          {history.slice(-3).reverse().map((h, i) => (
-            <li key={i} className="flex gap-1.5"><span className={h.ok ? "text-emerald-600" : "text-destructive"}>{h.ok ? "✓" : "✕"}</span><span className="line-clamp-2">{h.text}{h.note ? ` → ${h.note}` : ""}</span></li>
+          {(allRev ? history : history.slice(-3)).slice().reverse().map((h, i) => (
+            <li key={i} className="flex gap-1.5">
+              <span className={h.ok ? "text-emerald-600" : "text-destructive"}>{h.ok ? "✓" : "✕"}</span>
+              <span className={allRev ? "whitespace-pre-wrap" : "line-clamp-2"}>
+                {h.at ? <span className="mr-1 text-muted-foreground/70">{new Date(h.at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span> : null}
+                {h.text}{h.note ? ` → ${h.note}` : ""}
+              </span>
+            </li>
           ))}
+          {history.length > 3 && <li><button className="underline underline-offset-2 hover:text-foreground" onClick={() => setAllRev(!allRev)}>{allRev ? "收起" : `看全部 ${history.length} 次修改`}</button></li>}
         </ul>
       )}
     </div>
@@ -1219,6 +1227,36 @@ function CaptionEditor({ j, caption }: { j: Job; caption: string }) {
   );
 }
 
+// 以前的对话（点过「新对话」存档的），折叠显示，展开可回看复盘
+function OldChats({ archive }: { archive: { at: number; msgs: ChatMsg[] }[] }) {
+  const [open, setOpen] = useState(false);
+  const day = (t: number) => new Date(t).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  return (
+    <div className="text-[12.5px]">
+      <button className="mx-auto block rounded-full bg-secondary px-3 py-1 text-[11px] text-muted-foreground hover:text-foreground" onClick={() => setOpen(!open)}>
+        {open ? "收起以前的对话" : `看以前的对话（${archive.length} 段）`}
+      </button>
+      {open && (
+        <div className="mt-2 space-y-3">
+          {archive.map((a, k) => (
+            <div key={k} className="rounded-xl border border-border/60 p-2.5">
+              <div className="mb-1.5 text-[11px] text-muted-foreground">{day(a.msgs[0]?.at || a.at)} 开始的对话 · {a.msgs.length} 条</div>
+              <div className="space-y-1.5">
+                {a.msgs.map((m, i) => (
+                  <div key={i} className={cn("whitespace-pre-wrap leading-snug", m.role === "user" ? "text-foreground" : "text-muted-foreground")}>
+                    <span className="mr-1 font-medium">{m.role === "user" ? "我：" : m.role === "sys" ? "·" : "AI："}</span>{m.text.replace(/\*\*|`/g, "")}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+          <div className="text-center text-[11px] text-muted-foreground">—— 以下是现在的对话 ——</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // AI 对话修改：从右边展开的聊天面板。AI 只说理解和打算，不动文件；点「同意，开始改」才排队修改。
 // 消息以服务端为准（每 3 秒随作品列表同步）：关掉成片弹窗、切页面都不会断，AI 在后台想完照样显示
 function ChatPanel({ id, onStarted, className }: { id: string; onStarted?: () => void; className?: string }) {
@@ -1248,7 +1286,8 @@ function ChatPanel({ id, onStarted, className }: { id: string; onStarted?: () =>
     catch (e) { toast.error((e as Error).message); }
     setBusy("");
   };
-  const clear = async () => { setMsgs(await post<ChatMsg[]>("/api/chat/clear", { id: j.id }).catch(() => msgs)); };
+  const clear = async () => { setMsgs(await post<ChatMsg[]>("/api/chat/clear", { id: j.id }).catch(() => msgs)); await pollJobs(); };
+  const archive = j.chatArchive || [];
   const last = [...msgs].reverse().find((m) => m.role !== "user");
   const canGo = last?.role === "ai" && !!last.plan && !last.approved;
   const time = (t: number) => new Date(t).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
@@ -1266,12 +1305,13 @@ function ChatPanel({ id, onStarted, className }: { id: string; onStarted?: () =>
           <div className="text-[13.5px] font-semibold tracking-tight">AI 对话修改</div>
           <div className="truncate text-[11px] text-muted-foreground">{thinking ? "正在输入…" : busy === "go" ? "开始修改…" : j.outputs?.summary?.title || j.title}</div>
         </div>
-        {msgs.length > 0 && <button className="text-xs text-muted-foreground hover:text-foreground" onClick={clear} disabled={!!busy}>清空</button>}
+        {msgs.length > 0 && <button className="text-xs text-muted-foreground hover:text-foreground" title="开一段新对话，这段会存档，可以在上面展开回看" onClick={clear} disabled={!!busy}>新对话</button>}
         <button aria-label="收起" title="收起到右下角" className="grid size-7 place-items-center rounded-full text-muted-foreground hover:bg-secondary" onClick={() => setDockMin(true)}><Minus className="size-3.5" /></button>
         <button aria-label="关闭对话" title="关闭" className="grid size-7 place-items-center rounded-full text-muted-foreground hover:bg-secondary" onClick={() => setDockChat(null)}><X className="size-3.5" /></button>
       </div>
       {/* 消息区 */}
       <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3 py-4 text-[14px] leading-relaxed">
+        {archive.length > 0 && <OldChats archive={archive} />}
         {!msgs.length && (
           <div className="flex items-end gap-2">
             <Avatar />

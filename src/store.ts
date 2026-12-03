@@ -39,6 +39,7 @@ export type Job = {
   revision?: { text: string; scopes: string[]; at: number };
   revisions?: { text: string; scopes: string[]; by?: string; big?: boolean; at: number; ok: boolean; note?: string }[];
   chat?: ChatMsg[];
+  chatArchive?: { at: number; msgs: ChatMsg[] }[];
   chatBusy?: boolean;
   outputs: { video?: string | null; cover?: string | null; caption?: string | null; summary?: { title?: string; summary?: string; uncertain?: string[] } | null; folder?: string };
 };

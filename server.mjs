@@ -1113,7 +1113,11 @@ const helperNote = (j) => `
 ${Object.entries(HELPERS).map(([k, h]) => `  ${h.for} → curl.exe -s "${helperBase(j)}${k}${h.arg || ""}"`).join("\n")}
   不在这个清单里、又需要 node 启动其他程序的事，改成直接用 ffmpeg 命令行做。
 - 改文件：用你自带的改文件工具；如果要从命令行改，就写一个 node 脚本（fs.readFileSync / writeFileSync，utf8）去改，或用 PowerShell 的 Set-Content -Encoding utf8。不要在 PowerShell 里调用 apply_patch（Windows 上引号会出错）。
-- 某个工具或命令报错时换一种方法继续，不要放弃；必须把成片和其他交付文件都做出来才算完成。`;
+- 中文/韩文一定会被这台电脑的 PowerShell 5.1 管道转成乱码：不要用 @'…'@ | node - 或 echo … | node 这种管道把含中文的脚本交给 node。正确做法二选一：
+  1）先把脚本写成文件再运行：Set-Content -Encoding utf8 -LiteralPath work/edit.cjs -Value @'…'@; node work/edit.cjs
+  2）非要用管道时，命令最前面先加：$OutputEncoding = [System.Text.UTF8Encoding]::new($false);
+  改完用 node 读回文件确认中文没变成「?」或乱码再继续。
+- 某个工具或命令报错时换一种方法继续（比如上面两种写法换着用），不要放弃，不能以「编码问题」为理由不改；必须把成片和其他交付文件都做出来才算完成。`;
 function runHelper(j, name, q) {
   const h = HELPERS[name];
   if (!h) throw new Error(`没有这个命令：${name}`);
@@ -1697,7 +1701,7 @@ ${srt || "（没有）"}`;
       }
       if (u.pathname === "/api/chat" && req.method === "POST") return send(res, 200, await chatJob(await body(req)));
       if (u.pathname === "/api/chat/approve" && req.method === "POST") { await approveChat(await body(req)); return send(res, 200, { ok: true }); }
-      if (u.pathname === "/api/chat/clear" && req.method === "POST") { const { id } = await body(req); const j = jobs.find((x) => x.id === id); if (j) { j.chat = []; saveJobs(); } return send(res, 200, []); }
+      if (u.pathname === "/api/chat/clear" && req.method === "POST") { const { id } = await body(req); const j = jobs.find((x) => x.id === id); if (j) { if (j.chat?.length) (j.chatArchive ||= []).push({ at: Date.now(), msgs: j.chat }); j.chat = []; saveJobs(); } return send(res, 200, []); }
       if (u.pathname === "/api/checked" && req.method === "POST") { const { id } = await body(req); const j = jobs.find((x) => x.id === id); if (j) { j.checked = true; saveJobs(); } return send(res, 200, { ok: true }); }
       if (u.pathname === "/api/buzz") return send(res, 200, (await buzz()).topics);
       if (u.pathname === "/api/trending") return send(res, 200, (await melonHot()).slice(0, 16).map((a) => ({ tag: a.name, query: a.query, views: a.score, best: a.best, songs: a.songs })));
