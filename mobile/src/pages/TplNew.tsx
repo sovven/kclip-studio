@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Wand2, Sparkles } from "lucide-react";
-import { buildProject, suggestWords, QUESTIONS, voiceEngine, type ImageSource } from "../lib/tpl";
+import { manualReady, buildProject, suggestWords, QUESTIONS, voiceEngine, type ImageSource } from "../lib/tpl";
 import { hasAI } from "../lib/settings";
 import { IN_CLAUDE } from "../lib/platform";
 import { useNav } from "../lib/nav";
@@ -25,7 +25,7 @@ export default function TplNew() {
     setPicked(next); setWords(next.join("\n"));
   };
   const start = async () => {
-    if (!hasAI()) return toast("先到「设置」里设置 AI", "err");
+    if (!hasAI() && !manualReady(words)) return toast("先到「设置」里设置 AI；或者每行按「감자 土豆」把韩语和中文都写上，不用 AI 也能做", "err");
     if (!words.trim()) return toast("先输入几个词或一个主题", "err");
     const id = await buildProject({ words, title: title2 ? ["韩语快问快答", title2] : undefined, question: question || undefined, voice, imageSource: img, verify });
     nav.replace({ kind: "tpl", id });

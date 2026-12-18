@@ -52,6 +52,7 @@ ${lines.map((l, i) => `${i + 1}. ${l}`).join("\n")}
   if (!Array.isArray(data.items) || !data.items.length || data.items.some((x: any) => !x.ko || !x.zh)) throw new Error("AI 返回的内容不完整");
   return data;
 }
+export const manualReady = (words: string) => !!manualFill(parseLines(words));
 function manualFill(lines: string[], question?: string) {
   const items = lines.map((l) => {
     const ko = (l.match(/[가-힣][가-힣\s]*/) || [""])[0].trim();

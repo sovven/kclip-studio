@@ -90,7 +90,7 @@ export async function categoryItems(c: Category, fresh = false): Promise<{ items
     try { return { items: await liveSearch(srcs, `cat:${c.id}`, fresh), at: Date.now(), live: true }; }
     catch (e) { return { items: fromData?.items || [], at: data?.at || 0, live: false, error: String((e as Error).message) }; }
   }
-  return { items: [], at: data?.at || 0, live: false, error: c.custom ? "自己加的栏目要现场搜索：到「设置」填一个免费的 YouTube Data API Key" : "栏目数据还没生成，稍后刷新" };
+  return { items: [], at: data?.at || 0, live: false, error: c.custom ? "自己加的栏目要现场搜索：到「设置」填一个免费的 YouTube Data API Key" : "推荐列表还没开始自动更新，刷新也不会有。可以先去「制作」用手机里的视频" };
 }
 
 export async function search(q: string) {
