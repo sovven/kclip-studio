@@ -9,6 +9,9 @@ import { Empty, Sheet, errToast, toast, useAsync, askConfirm } from "../componen
 
 const PICKS = "__picks";
 
+// 竖版封面（oardefault）很多视频没有，会显示灰色占位图；统一用一定存在的 hqdefault，居中裁成竖图
+const ytThumb = (v: { id?: string; thumb?: string }) => { const id = /^[\w-]{11}$/.test(v.id || "") ? v.id : /i\.ytimg\.com\/vi\/([\w-]{11})\//.exec(v.thumb || "")?.[1]; return id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : v.thumb || ""; };
+
 export default function Discover() {
   const st = useDiscover();
   const cats = useMemo(() => allCategories(), [st.custom, st.removed]);
@@ -113,7 +116,7 @@ function make(v: Partial<Video>) {
 function VCard({ v, done, onMake, onHide }: { v: Video; done: boolean; onMake: () => void; onHide: () => void }) {
   return (
     <div className="vcard">
-      <a className="vthumb" href={v.url} target="_blank" rel="noreferrer" style={{ backgroundImage: `url(${v.thumb})` }}>
+      <a className="vthumb" href={v.url} target="_blank" rel="noreferrer" style={{ backgroundImage: `url(${ytThumb(v)})` }}>
         <span className="views">▶ {fmtViews(v.views)}</span>
         {v.duration ? <span className="dur">{Math.round(v.duration)}秒</span> : null}
       </a>
