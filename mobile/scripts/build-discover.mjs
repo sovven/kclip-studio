@@ -1,7 +1,7 @@
 // 在 GitHub Actions 上跑（那里有 yt-dlp 和完整网络）：按栏目抓韩国短视频候选 + Melon 音源榜 + theqoo 热帖标题，
 // 写成 public/data/discover.json，手机版「发现」页直接读。规则和电脑版 server.mjs 一样。
 import { execFile } from "node:child_process";
-import { writeFileSync, mkdirSync } from "node:fs";
+import { writeFileSync, mkdirSync, readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { CATEGORIES, BLOCK, NEWS, titleOk } from "../src/lib/categories.js";
 
@@ -90,11 +90,23 @@ async function build(c, artists) {
 }
 
 const [artists, buzz] = await Promise.all([melon().catch((e) => (console.warn("Melon", e.message), [])), theqoo().catch((e) => (console.warn("theqoo", e.message), []))]);
+const PREV = process.argv[3];
+let prev = null;
+try { if (PREV && existsSync(PREV)) prev = JSON.parse(readFileSync(PREV, "utf8")); } catch {}
+if (!artists.length && prev?.artists?.length) artists.push(...prev.artists);
 const categories = [];
 for (const c of CATEGORIES) {
   const items = await build(c, artists).catch((e) => (console.warn(c.label, e.message), []));
   console.log(`${c.label}: ${items.length}`);
   categories.push({ id: c.id, items });
+}
+// 这次没抓到的栏目（YouTube 偶尔限流）沿用上一次的数据，避免页面突然变空
+if (prev) {
+  for (const c of categories) {
+    const old = prev.categories?.find((x) => x.id === c.id);
+    if (!c.items.length && old?.items?.length) { c.items = old.items; console.log(`${c.id}: 沿用上次 ${old.items.length} 条`); }
+  }
+  if (!buzz.length && prev.buzz?.length) buzz.push(...prev.buzz);
 }
 mkdirSync(path.dirname(OUT), { recursive: true });
 writeFileSync(OUT, JSON.stringify({ at: Date.now(), artists: artists.slice(0, 20), buzz, categories }));
