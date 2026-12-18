@@ -22,7 +22,9 @@ jobs:
       - run: pip install -U yt-dlp
       - run: npm ci
       - name: 抓栏目数据（失败就沿用空数据，不影响发布）
-        run: timeout 25m node scripts/build-discover.mjs public/data/discover.json || echo "discover data skipped"
+        run: |
+          curl -fsSL "https://sovven.github.io/kclip-studio/data/discover.json" -o /tmp/prev.json || echo "no previous data"
+          timeout 25m node scripts/build-discover.mjs public/data/discover.json /tmp/prev.json || cp /tmp/prev.json public/data/discover.json || echo "discover data skipped"
       - run: npm run build
       - name: 发布到 gh-pages
         run: |
