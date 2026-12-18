@@ -25,7 +25,7 @@ export const allCategories = () => { const s = useDiscover.getState(); return [.
 
 let dataP: Promise<Data | null> | null = null;
 export function loadData(fresh = false) {
-  if (!dataP || fresh) dataP = fetch(`./data/discover.json?t=${fresh ? Date.now() : Math.floor(Date.now() / 600000)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (!dataP || fresh) dataP = fetch(`./data/discover.json?t=${Date.now()}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   return dataP;
 }
 
