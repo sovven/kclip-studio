@@ -246,11 +246,22 @@ function SetupRow({ it }: { it: SetupItem }) {
   return (
     <li className="px-3.5 py-3 text-sm">
       <div className="flex items-center gap-2">
-        {it.ok ? <Check className="size-4 shrink-0 text-[var(--success)]" /> : <AlertTriangle className="size-4 shrink-0 text-[var(--warning)]" />}
+        {it.ok || it.optional ? <Check className="size-4 shrink-0 text-[var(--success)]" /> : <AlertTriangle className="size-4 shrink-0 text-[var(--warning)]" />}
         <span className="font-medium">{it.label}</span>
-        <span className="ml-auto shrink-0 text-xs text-muted-foreground">{it.need}</span>
+        <span className="ml-auto shrink-0 text-xs text-muted-foreground">{it.optional ? "可选" : it.need}</span>
       </div>
-      {it.ok ? (
+      {it.optional ? (
+        <div className="mt-1.5 space-y-2 pl-6">
+          {it.detail && <div className="truncate font-mono text-[11px] text-muted-foreground" title={it.detail}>已设置：{it.detail}</div>}
+          {it.hint && <p className="text-xs leading-relaxed text-muted-foreground">{it.hint}</p>}
+          {it.edit && (
+            <form onSubmit={save} className="flex gap-1.5">
+              <Input value={path} onChange={(e) => setPath(e.target.value)} placeholder="cookies.txt 完整路径；留空后点保存可清除" className="h-8 flex-1 font-mono text-xs" />
+              <Button type="submit" size="sm" variant="secondary" className="h-8" disabled={saving}>保存</Button>
+            </form>
+          )}
+        </div>
+      ) : it.ok ? (
         it.detail && <div className="mt-0.5 truncate pl-6 font-mono text-[11px] text-muted-foreground" title={it.detail}>{it.detail}</div>
       ) : (
         <div className="mt-1.5 space-y-2 pl-6">
@@ -277,7 +288,7 @@ function SetupSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
   const { setup, loadSetup, recheck } = useStudio();
   const [busy, setBusy] = useState(false);
   const again = async () => { setBusy(true); await Promise.all([loadSetup(), recheck()]); setBusy(false); };
-  const lack = setup?.items.filter((i) => !i.ok) || [];
+  const lack = setup?.items.filter((i) => !i.ok && !i.optional) || [];
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="w-full overflow-y-auto border-l-0 sm:max-w-[460px]">

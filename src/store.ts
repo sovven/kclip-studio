@@ -77,7 +77,7 @@ const pickHealth = (h: Health) => {
   return { loggedIn: h.loggedIn, engine: h.engine, route: h.route, routes: h.routes, loginCmd: h.loginCmd, loggingIn: !!h.loggingIn };
 };
 
-export type SetupItem = { id: string; label: string; need: string; ok: boolean; detail?: string; edit?: string; cmd?: string; url?: string; hint?: string };
+export type SetupItem = { id: string; label: string; need: string; ok: boolean; detail?: string; edit?: string; cmd?: string; url?: string; hint?: string; optional?: boolean };
 export type Setup = { platform: string; dataDir: string; items: SetupItem[] };
 
 export const FAV = "fav"; // 「收藏」页签：点过爱心的视频

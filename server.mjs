@@ -20,6 +20,7 @@ mkdirSync(JOBS, { recursive: true });
 // 工具路径都从 config 取（自动检测 + 页面「环境」里可改），不写死哪台电脑的位置
 const cfg = createConfig({ ROOT, JOBS });
 const needYtdlp = () => { if (!cfg.ytdlp) throw new Error("没找到 yt-dlp：点左下角「环境」按提示安装"); return cfg.ytdlp; };
+const ytCookieArgs = (url) => cfg.ytdlpCookies && /(?:youtube\.com|youtu\.be)/i.test(url) ? ["--cookies", cfg.ytdlpCookies] : [];
 
 // ---------- 栏目 → 搜索词 / 频道 ----------
 // 栏目是数据不是代码：默认 6 个内容栏目（按"这条视频是什么内容"分，不按来源分），用户可以在页面上增删，存在 jobs/categories.json。
@@ -680,7 +681,7 @@ const dislikeNote = () => {
 async function resolveLink(url) {
   if (!/^https?:\/\/\S+$/.test(url)) throw new Error("这不像一个视频链接");
   let j;
-  try { j = JSON.parse(await run(needYtdlp(), ["-J", "--skip-download", "--no-playlist", url], { timeout: 60000 })); }
+  try { j = JSON.parse(await run(needYtdlp(), [...ytCookieArgs(url), "-J", "--skip-download", "--no-playlist", url], { timeout: 60000 })); }
   catch (e) { throw new Error(/Unsupported URL/i.test(e.message) ? "这个网站的链接还不支持" : `读不到这个视频：${String(e.message).split("\n").find((l) => /ERROR/.test(l)) || "检查一下链接"}`.slice(0, 200)); }
   const yt = /youtube/i.test(j.extractor_key || "");
   return {
@@ -1405,7 +1406,7 @@ async function pump() {
         j.last = "下载原片"; j.stage = 0; saveJobs();
         // --js-runtimes 只有较新的 yt-dlp 认识；别人电脑上的旧版报"no such option"时去掉它重试一次
         const download = (extra) => new Promise((ok, bad) => {
-          const p = spawn(needYtdlp(), ["-f", "bv*[height>=1080]+ba/bv*+ba/b", "--merge-output-format", "mp4", "-o", "original.mp4", "--no-playlist", ...extra, j.url], { cwd: j.dir, windowsHide: true, env: withTmp(BASE_ENV, j.dir) });
+          const p = spawn(needYtdlp(), [...ytCookieArgs(j.url), "-f", "bv*[height>=1080]+ba/bv*+ba/b", "--merge-output-format", "mp4", "-o", "original.mp4", "--no-playlist", ...extra, j.url], { cwd: j.dir, windowsHide: true, env: withTmp(BASE_ENV, j.dir) });
           current = { id: j.id, proc: p };
           let err = "";
           p.stderr.on("data", (d) => { err = (err + d).slice(-4000); });
