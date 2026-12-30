@@ -2,13 +2,14 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { askJSON } from "./ai";
-import { BLOCK, CATEGORIES, NEWS, titleOk, type Category } from "./categories.js";
+import { BLOCK, CATEGORIES, NEWS, titleOk, rankCandidates, CANDIDATE_VERSION, type Category } from "./categories.js";
 import { buzzPrompt, recommendPrompt } from "./prompts";
 import { useSettings } from "./settings";
 
-export type Video = { id: string; url: string; title: string; channel: string; views: number; duration: number | null; thumb: string; topic?: string; speech?: string; desc?: string; category?: string; pick?: Pick };
+export type Video = { id: string; url: string; title: string; channel: string; views: number; duration: number | null; thumb: string; topic?: string; speech?: string; desc?: string; category?: string; pick?: Pick; publishedAt?: string; score?: number; zhTitle?: string; editorialReason?: string; editorialVerified?: boolean; referenceOnly?: boolean; trendMatched?: boolean; metricSource?: string; sourceAt?: string; rights?: string; height?: number; width?: number };
 export type Pick = { zh_title: string; summary: string; why: string; tags: string[]; cover_style: string; score: number };
-export type Data = { at: number; artists: { name: string; query: string; songs: string[] }[]; buzz: string[]; categories: { id: string; items: Video[] }[] };
+export type Trend = { title: string; query: string; source: string; url: string; publishedAt?: string; observedAt?: string };
+export type Data = { schema?: number; trends?: Trend[]; liveCount?: number; at: number; artists: { name: string; query: string; songs: string[] }[]; buzz: string[]; categories: { id: string; items: Video[] }[] };
 
 type S = {
   custom: Category[];
@@ -19,16 +20,27 @@ type S = {
   liveCache: Record<string, { at: number; items: Video[] }>;
   set: (p: Partial<S>) => void;
 };
-export const useDiscover = create<S>()(persist((set) => ({ custom: [], removed: [], hidden: [], picks: null, topics: null, liveCache: {}, set: (p) => set(p) }), { name: "kclip-discover" }));
+export const useDiscover = create<S>()(persist((set) => ({ custom: [], removed: [], hidden: [], picks: null, topics: null, liveCache: {}, set: (p) => set(p) }), { name: "kclip-discover", version: 2, migrate: (old: any) => ({ ...old, liveCache: {}, picks: null, topics: null }) }));
 
 export const allCategories = () => { const s = useDiscover.getState(); return [...CATEGORIES.filter((c) => !s.removed.includes(c.id)), ...s.custom]; };
 
 let dataP: Promise<Data | null> | null = null;
+const getJSON = (p: string) => fetch(p, { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);
 export function loadData(fresh = false) {
-  if (!dataP || fresh) dataP = fetch(`./data/discover.json?t=${Date.now()}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (!dataP || fresh) dataP = Promise.all([getJSON(`./data/discover.json?t=${Date.now()}`),getJSON("./data/seed.json")]).then(([data,seed]) => {
+    if (!data && !seed) return null;
+    const raw: Video[] = [...(data?.categories || []).flatMap((c: any) => c.items || []),...(seed?.items || [])];
+    const categories = CATEGORIES.map(c => ({ id:c.id, items:rankCandidates(raw,c.id,{limit:32}).filter(v=>c.id!=="hot"||!v.referenceOnly) }));
+    const trendMap=new Map<string,Trend>();
+    for(const t of (data?.trends || []).concat(seed?.trends || [])) {
+      const age=Date.now()-Date.parse(t.publishedAt||t.observedAt||"");
+      if(t.query&&t.title&&/^https:\/\//.test(t.url)&&Number.isFinite(age)&&age>=-864e5&&age<=14*864e5&&!trendMap.has(t.query))trendMap.set(t.query,t);
+    }
+    const trends=[...trendMap.values()].slice(0,16);
+    return {schema:CANDIDATE_VERSION,at:data?.schema===CANDIDATE_VERSION?data.at:(seed?.at||0),artists:[],buzz:trends.map(t=>t.title),trendCount:trends.length,trends,categories,liveCount:data?.liveCount||0};
+  });
   return dataP;
 }
-
 const keep = (v: Video) => !BLOCK.test(v.title || "") && !NEWS.test(v.channel || "") && titleOk(v.title) && (v.duration == null || (v.duration >= 10 && v.duration <= 120));
 
 // ---------- YouTube Data API（可选） ----------
@@ -44,16 +56,16 @@ async function yt(pathq: string) {
 }
 async function details(ids: string[]): Promise<Video[]> {
   if (!ids.length) return [];
-  const j = await yt(`videos?part=snippet,statistics,contentDetails&id=${ids.join(",")}`);
+  const j = await yt(`videos?part=snippet,statistics,contentDetails,status&id=${ids.join(",")}`);
   return (j.items || []).map((x: any) => ({
-    id: x.id, url: `https://www.youtube.com/shorts/${x.id}`, title: x.snippet?.title || "", channel: x.snippet?.channelTitle || "",
-    views: +(x.statistics?.viewCount || 0), duration: iso(x.contentDetails?.duration), thumb: `https://i.ytimg.com/vi/${x.id}/oardefault.jpg`,
+    id: x.id, url: `https://www.youtube.com/watch?v=${x.id}`, title: x.snippet?.title || "", channel: x.snippet?.channelTitle || "",
+    views: +(x.statistics?.viewCount || 0), publishedAt: x.snippet?.publishedAt, sourceAt: new Date().toISOString(), rights: x.status?.license === "creativeCommon" ? "license-listed" : "unknown", duration: iso(x.contentDetails?.duration), thumb: `https://i.ytimg.com/vi/${x.id}/oardefault.jpg`,
     speech: x.snippet?.defaultAudioLanguage ? (x.snippet.defaultAudioLanguage.startsWith("ko") ? "ko" : "other") : undefined,
   }));
 }
 async function searchIds(q: string, order: "relevance" | "date" | "viewCount" = "relevance") {
-  const after = new Date(Date.now() - 30 * 864e5).toISOString();
-  const j = await yt(`search?part=id&type=video&videoDuration=short&maxResults=25&regionCode=KR&relevanceLanguage=ko&order=${order}&publishedAfter=${after}&q=${encodeURIComponent(q)}`);
+  const after = new Date(Date.now() - 150 * 864e5).toISOString();
+  const j = await yt(`search?part=id&type=video&videoDuration=short&maxResults=16&regionCode=KR&relevanceLanguage=ko&order=${order}&publishedAfter=${after}&q=${encodeURIComponent(q)}`);
   return (j.items || []).map((x: any) => x.id?.videoId).filter(Boolean) as string[];
 }
 async function channelIds(url: string) {
@@ -69,30 +81,33 @@ export async function liveSearch(sources: string[], cacheKey: string, fresh = fa
   const st = useDiscover.getState();
   const hit = st.liveCache[cacheKey];
   if (hit && !fresh && Date.now() - hit.at < 3 * 3600e3) return hit.items;
-  const lists = await Promise.allSettled(sources.slice(0, 8).map((s) => (/^https?:/.test(s) ? channelIds(s) : searchIds(s))));
+  const lists = await Promise.allSettled(sources.slice(0, 5).map((s) => (/^https?:/.test(s) ? channelIds(s) : searchIds(s, "date"))));
   const err = lists.find((r) => r.status === "rejected") as PromiseRejectedResult | undefined;
   const ids = [...new Set(lists.flatMap((r) => (r.status === "fulfilled" ? r.value : [])))];
   if (!ids.length && err) throw err.reason;
   const vids: Video[] = [];
   for (let i = 0; i < ids.length; i += 50) vids.push(...(await details(ids.slice(i, i + 50))));
-  const items = vids.filter(keep).filter((v) => v.speech !== "other").sort((a, b) => b.views - a.views).slice(0, 40);
+  const items = rankCandidates(vids.filter(keep), "hot", { loose:cacheKey.startsWith("q:") || cacheKey.startsWith("cat:c"), limit:40 });
   useDiscover.setState((s) => ({ liveCache: { ...s.liveCache, [cacheKey]: { at: Date.now(), items } } }));
   return items;
 }
 
 export async function categoryItems(c: Category, fresh = false): Promise<{ items: Video[]; at: number; live: boolean; error?: string }> {
   const data = await loadData(fresh);
-  const fromData = data?.categories.find((x) => x.id === c.id);
+  const fromData = data?.categories.find(x => x.id === c.id)?.items || [];
   const hasKey = !!useSettings.getState().ytKey;
-  if (fromData && !(fresh && hasKey)) return { items: fromData.items.filter(keep), at: data!.at, live: false };
+  if (fromData.length && !(fresh && hasKey)) return { items: fromData, at: data!.at, live: false };
   if (hasKey) {
-    const srcs = c.kind === "hot" ? (data?.artists || []).slice(0, 6).map((a) => `${a.query} 예능`) : [...(c.q || []), ...(c.ch || [])];
-    try { return { items: await liveSearch(srcs, `cat:${c.id}`, fresh), at: Date.now(), live: true }; }
-    catch (e) { return { items: fromData?.items || [], at: data?.at || 0, live: false, error: String((e as Error).message) }; }
+    const srcs = c.kind === "hot" ? [...(data?.trends||[]).slice(0,2).map(t=>t.query+" shorts"), ...CATEGORIES.filter(x=>x.kind!=="hot").map(x=>x.q?.[0]).filter((x):x is string=>!!x).slice(0,3)] : [...(c.q || []), ...(c.ch || [])];
+    try {
+      const live=await liveSearch(srcs,`cat:${c.id}`,fresh);
+      const items=rankCandidates([...live,...fromData],c.custom?"hot":c.id,{loose:!!c.custom,limit:36}).filter(v=>c.id!=="hot"||!v.referenceOnly);
+      return {items,at:Date.now(),live:true};
+    } catch(e){return {items:fromData,at:data?.at||0,live:false,error:String((e as Error).message)}}
   }
-  return { items: [], at: data?.at || 0, live: false, error: c.custom ? "自己加的栏目要现场搜索：到「设置」填一个免费的 YouTube Data API Key" : "推荐列表还没开始自动更新，刷新也不会有。可以先去「制作」用手机里的视频" };
+  if(fromData.length)return {items:fromData,at:data?.at||0,live:false};
+  return {items:[],at:data?.at||0,live:false,error:c.custom?"自定义栏目需设置 YouTube API Key":"本栏目暂无经过时间和内容筛选的素材；宁缺毋滥。"};
 }
-
 export async function search(q: string) {
   if (!useSettings.getState().ytKey) throw new Error("NO_KEY");
   return liveSearch([q.includes("shorts") ? q : `${q} shorts`], `q:${q}`);
@@ -111,20 +126,22 @@ export async function resolveLink(url: string): Promise<Partial<Video>> {
   return { id: id || url, url, title: "", channel: "", thumb: id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : "" };
 }
 
-// AI 精选：从所有候选里挑 8 条
+// AI 精选基于通过规则的候选；原片内容无法从标题验证，AI 只提选题角度。
 export async function aiPicks() {
-  const data = await loadData();
-  const st = useDiscover.getState();
-  const pool: Video[] = [];
-  const seen = new Set(st.hidden);
-  for (const c of data?.categories || []) for (const v of c.items) if (!seen.has(v.id) && keep(v)) { seen.add(v.id); pool.push({ ...v, category: c.id }); }
-  for (const [k, v] of Object.entries(st.liveCache)) if (k.startsWith("cat:")) for (const x of v.items) if (!seen.has(x.id)) { seen.add(x.id); pool.push(x); }
-  if (!pool.length) throw new Error("还没有候选视频：等栏目数据生成，或在设置里填 YouTube Key 后刷新");
-  const list = pool.sort((a, b) => b.views - a.views).slice(0, 80).map((v, i) => ({ id: i, title: v.title, channel: v.channel, views: v.views, duration: v.duration, topic: v.topic, desc: v.desc }));
-  const arr = await askJSON<any[]>(recommendPrompt(list, (st.topics?.items || []).map((t) => t.zh), (data?.artists || []).slice(0, 15).map((a) => a.name)), { maxTokens: 6000 }, "[");
-  const items = (Array.isArray(arr) ? arr : []).map((p) => { const v = pool.sort((a, b) => b.views - a.views)[+p.id]; return v ? { ...v, pick: { zh_title: String(p.zh_title || ""), summary: String(p.summary || ""), why: String(p.why || ""), tags: Array.isArray(p.tags) ? p.tags.map(String) : [], cover_style: String(p.cover_style || "band"), score: +p.score || 0 } } : null; }).filter(Boolean).slice(0, 8) as (Video & { pick: Pick })[];
-  useDiscover.setState({ picks: { at: Date.now(), items } });
-  return items;
+  const data=await loadData(), st=useDiscover.getState();
+  const all:Video[]=[...(data?.categories||[]).flatMap(c=>c.items),...Object.values(st.liveCache).flatMap(x=>x.items)];
+  const pool=rankCandidates(all.filter(v=>!st.hidden.includes(v.id)&&!v.referenceOnly),"hot",{limit:40});
+  if(!pool.length)throw new Error("暂无符合选题标准的候选，等待自动更新或设置 YouTube Key 后刷新");
+  const list=pool.map((v,i)=>({id:i,title:v.title,channel:v.channel,views:v.views,duration:v.duration,topic:v.topic,desc:v.desc,publishedAt:v.publishedAt,reason:v.editorialReason}));
+  let arr:any[]=[];
+  try{const result=await askJSON<any[]>(recommendPrompt(list,(data?.trends||[]).map(t=>t.title),[]),{maxTokens:5000},"[");if(Array.isArray(result))arr=result}catch{}
+  const seen=new Set<number>();
+  const picks=arr.flatMap(p=>{
+    const i=Number(p.id),v=pool[i];if(!Number.isInteger(i)||!v||seen.has(i))return [];seen.add(i);
+    return [{...v,pick:{zh_title:String(p.zh_title||v.zhTitle||v.title),summary:String(p.summary||""),why:String(p.why||v.editorialReason||""),tags:Array.isArray(p.tags)?p.tags.map(String):[],cover_style:["band","poster","card","reels"].includes(p.cover_style)?p.cover_style:"band",score:Math.min(10,Math.max(0,+p.score||0))}}]
+  });
+  for(let i=0;i<pool.length&&picks.length<8;i++){if(seen.has(i))continue;const v=pool[i];picks.push({...v,pick:{zh_title:v.zhTitle||v.title,summary:"根据公开视频元数据选题，尚未确认全部台词。",why:v.editorialReason||"",tags:[],cover_style:"band",score:0}})}
+  const items=picks.slice(0,8);useDiscover.setState({picks:{at:Date.now(),items}});return items;
 }
 
 // 韩网热议：theqoo 热帖 → AI 挑话题

@@ -1,113 +1,91 @@
-// 在 GitHub Actions 上跑（那里有 yt-dlp 和完整网络）：按栏目抓韩国短视频候选 + Melon 音源榜 + theqoo 热帖标题，
-// 写成 public/data/discover.json，手机版「发现」页直接读。规则和电脑版 server.mjs 一样。
+// 定时发现：只抓公共视频元数据和韩网热议标题，不下载视频、不使用账号或 Cookie。
 import { execFile } from "node:child_process";
 import { writeFileSync, mkdirSync, readFileSync, existsSync } from "node:fs";
 import path from "node:path";
-import { CATEGORIES, BLOCK, NEWS, titleOk } from "../src/lib/categories.js";
-
-const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36";
-const OUT = process.argv[2] || "public/data/discover.json";
-const run = (args, timeout = 120000) => new Promise((res, rej) => execFile("yt-dlp", args, { maxBuffer: 64 << 20, timeout }, (e, out, err) => (e ? rej(new Error(String(err || e.message).slice(-300))) : res(out))));
-const shortUrl = (q) => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}&sp=EgQQARgB`;
-const dateUrl = (q) => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}&sp=CAISBBABGAE%3D`;
-
-async function ytList(url, n) {
-  const pl = JSON.parse(await run(["--flat-playlist", "-J", "--playlist-items", `1-${n}`, url]));
-  return (pl.entries || []).map((e) => ({
-    id: e.id,
-    url: e.url?.startsWith("http") ? e.url : `https://www.youtube.com/watch?v=${e.id}`,
-    title: e.title || "",
-    channel: e.channel || e.uploader || pl.channel || pl.uploader || "",
-    views: e.view_count || 0,
-    duration: e.duration ?? null,
-    thumb: (e.thumbnails || []).filter((t) => t.height > t.width).sort((a, b) => b.height - a.height)[0]?.url || `https://i.ytimg.com/vi/${e.id}/oardefault.jpg`,
-  }));
+import { CATEGORIES, CANDIDATE_VERSION, assess, rankCandidates, titleOk, trendTitleOk, BLOCK, NEWS } from "../src/lib/categories.js";
+const OUT=process.argv[2]||"public/data/discover.json";
+const PREV=process.argv[3]; const DAY=86400000;
+const now=Date.now();
+const read=p=>{try{return p&&existsSync(p)?JSON.parse(readFileSync(p,"utf8")):null}catch{return null}};
+const prev=read(PREV), seed=read(path.join(path.dirname(OUT),"seed.json"))||{items:[],trends:[]};
+const run=(args,timeout=35000)=>new Promise((resolve,reject)=>execFile("yt-dlp",["--no-warnings","--socket-timeout","12","--retries","0",...args],{maxBuffer:32<<20,timeout},(err,out,stderr)=>err?reject(new Error(String(stderr||err.message).slice(-250))):resolve(out)));
+const dateStr=e=>e.upload_date&&/^\d{8}$/.test(e.upload_date)?e.upload_date.replace(/^(\d{4})(\d{2})(\d{2})$/,"$1-$2-$3"):(e.timestamp||e.release_timestamp)?new Date((e.timestamp||e.release_timestamp)*1000).toISOString().slice(0,10):undefined;
+const url=id=>"https://www.youtube.com/watch?v="+id;
+const queryUrl=q=>"https://www.youtube.com/results?search_query="+encodeURIComponent(q)+"&sp=CAISBBABGAE%3D";
+function flat(e,pl,topic,trendMatched){
+ const id=e.id;if(!/^[\w-]{11}$/.test(id||""))return null;
+ return {id,url:url(id),title:e.title||"",channel:e.channel||e.uploader||pl.channel||pl.uploader||"",views:Number(e.view_count)||0,duration:Number.isFinite(e.duration)?e.duration:null,thumb:"https://i.ytimg.com/vi/"+id+"/hqdefault.jpg",publishedAt:dateStr(e),height:e.height,width:e.width,topic,trendMatched,sourceAt:new Date().toISOString(),rights:"unknown"};
 }
-
-let cooldown = false;
-async function speechOf(v) {
-  if (cooldown) return null;
-  try {
-    const j = JSON.parse(await run(["-J", "--skip-download", "--no-playlist", v.url], 60000));
-    const ac = Object.keys(j.automatic_captions || {});
-    const orig = (ac.find((k) => k.endsWith("-orig")) || "").replace("-orig", "");
-    return { speech: orig === "ko" ? "ko" : orig ? "other" : "none", duration: j.duration ?? v.duration, desc: (j.description || "").replace(/\s+/g, " ").slice(0, 160) };
-  } catch (e) {
-    if (/not a bot|Sign in to confirm/i.test(e.message)) { cooldown = true; console.warn("YouTube 要人机验证，后面的视频不查详情"); }
-    return null;
-  }
+let listBlocked=false,detailBlocked=false;
+function blocked(e){return /not a bot|confirm you.re not|sign in to confirm|HTTP Error (?:403|429)|CAPTCHA/i.test(String(e.message))}
+async function ytList(s){
+ if(listBlocked)return [];
+ try{const j=JSON.parse(await run(["--flat-playlist","-J","--playlist-items","1-16",s.url]));return (j.entries||[]).map(e=>flat(e,j,s.topic,s.trendMatched)).filter(Boolean)}
+ catch(e){if(blocked(e))listBlocked=true;console.warn("发现列表:",String(e.message).slice(0,100));return []}
 }
-
-const keep = (v) => !BLOCK.test(v.title || "") && !NEWS.test(v.channel || "");
-async function enrich(items, limit = 16) {
-  const top = items.filter((v) => titleOk(v.title)).slice(0, 40);
-  const look = top.slice(0, limit);
-  const meta = new Map();
-  for (let i = 0; i < look.length; i += 4) await Promise.all(look.slice(i, i + 4).map(async (v) => meta.set(v.id, await speechOf(v))));
-  return top
-    .map((v) => (meta.get(v.id) ? { ...v, ...meta.get(v.id) } : v))
-    .filter((v) => !v.speech || v.speech === "ko")
-    .sort((a, b) => (b.speech === "ko") - (a.speech === "ko") || b.views - a.views);
+async function detail(v){
+ if(detailBlocked)return v;
+ try{
+  const j=JSON.parse(await run(["-J","--skip-download","--no-playlist",v.url],30000));
+  const ac=Object.keys(j.automatic_captions||{}), orig=(ac.find(k=>k.endsWith("-orig"))||"").replace("-orig","");
+  const speech=(orig||j.language)?((orig||j.language).startsWith("ko")?"ko":"other"):"unknown";
+  const desc=(j.description||"").replace(/\s+/g," ").slice(0,220);
+  return {...v,title:j.title||v.title,channel:j.channel||v.channel,publishedAt:dateStr(j)||v.publishedAt,duration:j.duration??v.duration,views:j.view_count??v.views,height:j.height||v.height,width:j.width||v.width,speech,desc,rights:/creative commons/i.test(j.license||"")?"license-listed":"unknown"};
+ }catch(e){if(blocked(e))detailBlocked=true;return v}
 }
-
-const decode = (s) => s.replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#39;|&#039;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
-async function melon() {
-  const html = await (await fetch("https://www.melon.com/chart/index.htm", { headers: { "user-agent": UA } })).text();
-  const rows = html.split(/<tr class="lst(?:50|100)"/).slice(1, 51);
-  const score = new Map();
-  rows.forEach((r, i) => {
-    const song = decode((r.match(/rank01">[\s\S]*?<a[^>]*>([^<]+)<\/a>/) || [])[1] || "");
-    const artists = [...new Set([...((((r.match(/rank02">([\s\S]*?)<\/div>/) || [])[1]) || "").matchAll(/<a[^>]*>([^<]+)<\/a>/g))].map((m) => decode(m[1])))];
-    for (const a of artists) {
-      const cur = score.get(a) || { name: a, score: 0, songs: [] };
-      cur.score += 50 - i;
-      if (cur.songs.length < 2) cur.songs.push(song);
-      score.set(a, cur);
-    }
-  });
-  return [...score.values()].sort((a, b) => b.score - a.score).map((a) => ({ name: a.name, songs: a.songs, query: (a.name.match(/\(([^)]*[\uAC00-\uD7A3][^)]*)\)/) || [])[1] || a.name.replace(/\s*\(.*\)/, "") }));
+const decode=s=>(s||"").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1").replace(/&nbsp;/g," ").replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&apos;|&#39;|&#039;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim();
+async function fetchText(u){const r=await fetch(u,{headers:{"user-agent":"KCLIP discovery metadata/1.2"},signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error("HTTP "+r.status);return r.text()}
+async function rssTrends(){
+ const q="연예인 (인터뷰 OR 고백 OR 발언 OR 수상소감 OR 예능 OR 라이브 OR 유행어) when:7d";
+ const xml=await fetchText("https://news.google.com/rss/search?q="+encodeURIComponent(q)+"&hl=ko&gl=KR&ceid=KR:ko");
+ const rows=[];
+ for(const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)){
+  const x=m[1],title=decode(x.match(/<title>([\s\S]*?)<\/title>/)?.[1]).replace(/\s+-\s+[^-]+$/,"");
+  const link=decode(x.match(/<link>([\s\S]*?)<\/link>/)?.[1]),publishedAt=new Date(decode(x.match(/<pubDate>([\s\S]*?)<\/pubDate>/)?.[1]));
+  if(!trendTitleOk(title)||!Number.isFinite(+publishedAt)||now-+publishedAt>7*DAY||!/^https:\/\//.test(link))continue;
+  rows.push({title,query:title.replace(/[“”"…·,!?]/g," ").replace(/\s+/g," ").slice(0,60),source:decode(x.match(/<source[^>]*>([\s\S]*?)<\/source>/)?.[1])||"한국 뉴스 RSS",url:link,publishedAt:publishedAt.toISOString()});
+ }
+ return rows.slice(0,12);
 }
-async function theqoo() {
-  const html = await (await fetch("https://theqoo.net/hot", { headers: { "user-agent": UA } })).text();
-  return [...new Set([...html.matchAll(/href="\/hot\/\d+"[^>]*>([^<]{4,120})/g)].map((m) => decode(m[1])))].filter((t) => !BLOCK.test(t)).slice(0, 50);
+async function communityTrends(){
+ const html=await fetchText("https://theqoo.net/hot");
+ const seen=new Set(),rows=[];
+ for(const m of html.matchAll(/href=["'](\/hot\/\d+)["'][^>]*>([^<]{9,150})/g)){
+  const title=decode(m[2]);if(!trendTitleOk(title)||seen.has(title))continue;seen.add(title);
+  rows.push({title,query:title.replace(/[“”"…·,!?]/g," ").slice(0,60),source:"theqoo HOT",url:"https://theqoo.net"+m[1],observedAt:new Date(now).toISOString()});
+ }
+ return rows.slice(0,12);
 }
-
-async function build(c, artists) {
-  let sources;
-  if (c.kind === "hot") sources = artists.slice(0, 8).map((a) => ({ url: dateUrl(`${a.query} 예능`), n: 12, topic: a.name.replace(/\s*\(.*\)/, ""), must: [a.query, a.name.replace(/\s*\(.*\)/, "")] }));
-  else sources = [...(c.q || []).map((q) => ({ url: shortUrl(q), n: 20 })), ...(c.ch || []).map((u) => ({ url: u, n: 12 }))];
-  const lists = await Promise.allSettled(sources.map(async (s) => (await ytList(s.url, s.n))
-    .filter((v) => !s.must || s.must.some((n) => n && `${v.title} ${v.channel}`.toLowerCase().includes(n.toLowerCase())))
-    .map((v) => (s.topic ? { ...v, topic: s.topic } : v))));
-  lists.filter((r) => r.status === "rejected").slice(0, 2).forEach((r) => console.warn(c.label, String(r.reason?.message).slice(0, 160)));
-  const seen = new Set();
-  const items = lists.flatMap((r) => (r.status === "fulfilled" ? r.value : []))
-    .filter((v) => v.id && !seen.has(v.id) && seen.add(v.id))
-    .filter((v) => v.duration == null || (v.duration >= 10 && v.duration <= 120))
-    .filter(keep)
-    .sort((a, b) => b.views - a.views);
-  return (await enrich(items)).slice(0, 40);
+const tp=await Promise.allSettled([rssTrends(),communityTrends()]);
+const trendMap=new Map();
+for(const t of [...tp.flatMap(r=>r.status==="fulfilled"?r.value:[]),...(seed.trends||[]),...(prev?.trends||[])]){
+ const d=Date.parse(t.publishedAt||t.observedAt||"");if(!Number.isFinite(d)||now-d>14*DAY||d>now+DAY||trendMap.has(t.query))continue;trendMap.set(t.query,t);
 }
-
-const [artists, buzz] = await Promise.all([melon().catch((e) => (console.warn("Melon", e.message), [])), theqoo().catch((e) => (console.warn("theqoo", e.message), []))]);
-const PREV = process.argv[3];
-let prev = null;
-try { if (PREV && existsSync(PREV)) prev = JSON.parse(readFileSync(PREV, "utf8")); } catch {}
-if (!artists.length && prev?.artists?.length) artists.push(...prev.artists);
-const categories = [];
-for (const c of CATEGORIES) {
-  const items = await build(c, artists).catch((e) => (console.warn(c.label, e.message), []));
-  console.log(`${c.label}: ${items.length}`);
-  categories.push({ id: c.id, items });
+const trends=[...trendMap.values()].slice(0,16);
+const specs=new Map();
+// 每组优先精选账号，再精准搜索，去重后限并发，避免慢、重复和耗时过长。
+for(const c of CATEGORIES.filter(c=>c.kind!=="hot")){
+ for(const u of (c.ch||[]).slice(0,3))if(!specs.has(u))specs.set(u,{url:u});
+ for(const q of (c.q||[]).slice(0,3)){const u=queryUrl(q);if(!specs.has(u))specs.set(u,{url:u});}
 }
-// 这次没抓到的栏目（YouTube 偶尔限流）沿用上一次的数据，避免页面突然变空
-if (prev) {
-  for (const c of categories) {
-    const old = prev.categories?.find((x) => x.id === c.id);
-    if (!c.items.length && old?.items?.length) { c.items = old.items; console.log(`${c.id}: 沿用上次 ${old.items.length} 条`); }
-  }
-  if (!buzz.length && prev.buzz?.length) buzz.push(...prev.buzz);
+for(const t of trends.slice(0,5)){const u=queryUrl(t.query+" shorts");specs.set(u,{url:u,topic:t.title,trendMatched:true});}
+const all=[];const sources=[...specs.values()];
+for(let i=0;i<sources.length;i+=4){
+ if(listBlocked)break;
+ all.push(...(await Promise.all(sources.slice(i,i+4).map(ytList))).flat());
 }
-mkdirSync(path.dirname(OUT), { recursive: true });
-writeFileSync(OUT, JSON.stringify({ at: Date.now(), artists: artists.slice(0, 20), buzz, categories }));
-console.log("写好", OUT, categories.reduce((n, c) => n + c.items.length, 0), "条");
+const unique=new Map();for(const v of all){const old=unique.get(v.id);if(!old||v.trendMatched&&!old.trendMatched)unique.set(v.id,v)}
+// 日期/语言未知的列表项仅作内部候选。不能证明最近发布日期，就不进默认推荐。
+const candidates=[...unique.values()].filter(v=>titleOk(v.title)&&!BLOCK.test(v.title)&&!NEWS.test(v.channel)&&assess(v,now,true)).sort((a,b)=>Number(!!b.trendMatched)-Number(!!a.trendMatched)||b.views-a.views);
+const enriched=[];
+for(let i=0;i<Math.min(candidates.length,32);i+=4){
+ if(detailBlocked)break;
+ enriched.push(...await Promise.all(candidates.slice(i,i+4).map(detail)));
+}
+const verifiedIds=new Set(enriched.map(v=>v.id));
+const pool=[...enriched,...candidates.filter(v=>!verifiedIds.has(v.id)),...(seed.items||[]),...(prev?.categories||[]).flatMap(c=>c.items||[])];
+// 删除陈旧/重复/音乐/无关候选，而不是把上次失败抓到的垃圾重新填回去。
+const categories=CATEGORIES.map(c=>({id:c.id,items:rankCandidates(pool,c.id,{now,limit:32}).filter(v=>c.id!=="hot"||!v.referenceOnly)}));
+mkdirSync(path.dirname(OUT),{recursive:true});
+writeFileSync(OUT,JSON.stringify({schema:CANDIDATE_VERSION,at:now,artists:[],buzz:trends.map(t=>t.title),trends,categories,liveCount:enriched.filter(v=>v.publishedAt).length}));
+console.log("发现更新：",categories.map(c=>c.id+":"+c.items.length).join(" "), "韩网趋势",trends.length,"本轮新增验证日期",enriched.filter(v=>v.publishedAt).length);

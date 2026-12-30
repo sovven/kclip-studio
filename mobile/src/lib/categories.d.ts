@@ -1,6 +1,13 @@
 export type Category = { id: string; label: string; kind?: "hot"; q?: string[]; ch?: string[]; custom?: boolean };
+export type Candidate = {id:string; title:string; channel?:string; views?:number; duration?:number|null; publishedAt?:string; speech?:string; width?:number; height?:number; topic?:string; desc?:string; editorialVerified?:boolean; editorialReason?:string; category?:string; referenceOnly?:boolean; trendMatched?:boolean};
+export type Assessed<T extends Candidate> = T & {category:string; matches:string[]; score:number; editorialReason:string};
 export const CATEGORIES: Category[];
 export const BLOCK: RegExp;
 export const NEWS: RegExp;
 export const DANCE: RegExp;
+export const CANDIDATE_VERSION: number;
 export function titleOk(t?: string): boolean;
+export function dateAge(v: Candidate, now?:number): number|null;
+export function assess<T extends Candidate>(v:T, now?:number, loose?:boolean): Assessed<T>|null;
+export function rankCandidates<T extends Candidate>(items:T[], category?:string, options?:{now?:number; limit?:number; loose?:boolean}): Assessed<T>[];
+export function trendTitleOk(t:string):boolean;
