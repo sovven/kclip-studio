@@ -96,13 +96,14 @@ export async function jianyingZip(id: string) {
 }
 
 // 成片 + 封面 + 文案（+ 剪映素材）一起打包
-export async function deliveryZip(id: string, withJianying = false) {
+export async function deliveryZip(id: string, withJianying = false, requireComplete = false) {
   const j = getJob(id)!;
   const name = safeName(j.zhTitle || j.title);
   const files: Record<string, Uint8Array> = {};
   const out = j.out && (await blobGet(j.out.key));
   if (out) files[`${name}/成片.${j.out!.ext}`] = await u8(out);
   const cover = j.cover && (await blobGet(j.cover.key));
+  if (requireComplete && (!out?.size || !cover?.size || !j.caption?.trim())) throw new Error("成片、封面和文案都完成后才能分享完整 ZIP");
   if (cover) files[`${name}/封面.jpg`] = await u8(cover);
   if (j.caption) files[`${name}/小红书文案.txt`] = strToU8(j.caption);
   if (withJianying && j.edit) {
@@ -116,7 +117,9 @@ export async function deliveryZip(id: string, withJianying = false) {
 
 // ---------- 分享 / 保存 ----------
 import { cap, IN_CLAUDE } from "./platform";
-export const canShareFiles = (files: File[]) => !!(navigator as any).canShare?.({ files });
+export const canShareFiles = (files: File[]) => {
+  try { return typeof navigator.share === "function" && !!navigator.canShare?.({ files }); } catch { return false; }
+};
 
 // iPhone：弹出系统分享面板，可以「存储视频」进相册、发微信、存到文件；不支持时就下载
 // Claude 网页版：交给 Claude 的保存功能（iPhone 上同样弹出系统分享面板）

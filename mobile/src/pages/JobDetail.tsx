@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Square, RotateCcw, Share2, Copy, Download, Pencil, Check, Wand2, MessageCircle, Send, Undo2, Plus, Trash2, Image as ImageIcon, Package, Scissors, Settings2 } from "lucide-react";
 import { chatApprove, chatSay, checkCaption, duplicateJob, enqueue, manualEdit, openSrc, previewFrame, renderCover, revise, stopJob, undoRevision, useJobs, type Job } from "../lib/jobs";
-import { copyText, deliveryZip, exportBase, fileOf, jianyingZip, safeName, shareFiles } from "../lib/pack";
+import { copyText, deliveryZip, download, exportBase, fileOf, jianyingZip, safeName, shareFiles } from "../lib/pack";
 import { COVER_STYLES, PALETTES, type Edit } from "../lib/layout";
 import { fmtTime, unlockAudio } from "../lib/media";
 import { blobGet } from "../lib/db";
@@ -14,6 +14,7 @@ export default function JobDetail({ id }: { id: string }) {
   const j = useJobs((s) => s.jobs.find((x) => x.id === id));
   const nav = useNav();
   const [pane, setPane] = useState<Pane>("video");
+  const zip = usePreparedZip(j);
   if (!j) return null;
   const working = j.status === "running" || j.status === "queued";
   return (
@@ -33,6 +34,7 @@ export default function JobDetail({ id }: { id: string }) {
           <Seg value={pane} onChange={setPane} options={[{ id: "video", label: "成片" }, { id: "subs", label: "字幕" }, { id: "cover", label: "封面" }, { id: "caption", label: "文案" }, { id: "revise", label: "修改" }, { id: "share", label: "保存" }]} />
         </div>
       ) : null}
+      {j.kind === "clip" && (pane === "video" || pane === "share") && j.out && <ZipActions zip={zip} />}
       {(pane === "video" || !j.edit) && <VideoPane j={j} go={setPane} />}
       {pane === "subs" && j.edit && <SubsPane j={j} />}
       {pane === "cover" && j.edit && <CoverPane j={j} />}
@@ -240,6 +242,42 @@ function RevisePane({ j }: { j: Job }) {
   );
 }
 
+// 提前打包，避免点击后异步读取大文件导致 iOS 丢失分享所需的用户手势。
+function usePreparedZip(j?: Job) {
+  const ready = !!(j?.out && j.cover && j.caption?.trim() && !j.needVideo && !j.needCover && j.status !== "running" && j.status !== "queued");
+  const key = ready ? JSON.stringify([j!.id, j!.out!.key, j!.out!.at, j!.cover!.key, j!.cover!.at, j!.caption, j!.zhTitle || j!.title]) : "";
+  const id = j?.id;
+  const [result, setResult] = useState<{ key: string; file?: File; error?: string }>({ key: "" });
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    if (!key || !id) { setResult({ key: "" }); return; }
+    let active = true;
+    setResult({ key });
+    deliveryZip(id, false, true).then(
+      z => active && setResult({ key, file: fileOf(z.blob, z.name) }),
+      e => active && setResult({ key, error: String(e?.message || e) }),
+    );
+    return () => { active = false; };
+  }, [id, key, retry]);
+  return { ready, file: result.key === key ? result.file : undefined, error: result.key === key ? result.error : undefined, retry: () => setRetry(x => x + 1) };
+}
+
+function ZipActions({ zip }: { zip: ReturnType<typeof usePreparedZip> }) {
+  const { busy, run } = useAsync();
+  const file = zip.file;
+  return <div className="card">
+    <h3>完整交付包</h3>
+    <button className="btn primary big" disabled={!file || !!busy} onClick={() => run("zip-share", async () => {
+      if (!file) return;
+      const result = await shareFiles([file]);
+      if (result === "downloaded") toast("ZIP 已下载：在「文件」App 中长按 ZIP → 分享 → 微信");
+    })}><Share2 size={18} />{!zip.ready ? "等待成片、封面、文案完成" : zip.error ? "ZIP 打包失败" : !file ? "正在准备 ZIP…" : "一键分享 ZIP（微信）"}</button>
+    {zip.error && <div className="row"><div className="muted grow">{zip.error}</div><button className="btn sm" onClick={zip.retry}>重试</button></div>}
+    <button className="btn" style={{ width: "100%", marginTop: 8 }} disabled={!file || !!busy} onClick={() => { if (file) { download(file, file.name); toast("ZIP 已下载：可在「文件」App 分享或复制"); } }}><Download size={16} />下载 ZIP</button>
+    <div className="muted" style={{ marginTop: 8 }}>成片 + 封面 + 文案。分享面板选择微信；若没显示微信，下载后从「文件」App 分享。不上传到第三方。</div>
+  </div>;
+}
+
 // ---------- 保存 / 分享 ----------
 function SharePane({ j }: { j: Job }) {
   const { busy, run } = useAsync();
@@ -264,7 +302,7 @@ function SharePane({ j }: { j: Job }) {
       </div>
       <div className="card">
         <h3>打包</h3>
-        <button className="list-btn" disabled={!j.out || !!busy} onClick={() => run("zip", async () => { const z = await deliveryZip(j.id); const r = await shareFiles([fileOf(z.blob, z.name)]); if (r === "downloaded") toast("已下载 zip"); })}><Package size={18} /><div className="grow">成片 + 封面 + 文案（zip）<div className="muted">可以发给别人，或存到「文件」</div></div>{busy === "zip" && <span className="spin" />}</button>
+        {j.kind !== "clip" && <button className="list-btn" disabled={!j.out || !!busy} onClick={() => run("zip", async () => { const z = await deliveryZip(j.id); const r = await shareFiles([fileOf(z.blob, z.name)]); if (r === "downloaded") toast("已下载 zip"); })}><Package size={18} /><div className="grow">成片 + 封面 + 文案（zip）</div></button>}
         {j.kind === "clip" && j.edit && (<>
           <button className="list-btn" disabled={!!busy} onClick={() => run("base", async () => { sig.current = { cancelled: false }; await unlockAudio(); setBaseP(0); try { await exportBase(j.id, setBaseP, sig.current); toast("底片导出好了", "ok"); } finally { setBaseP(null); } })}><Scissors size={18} /><div className="grow">{hasBase ? "重新导出" : "导出"}剪映底片<div className="muted">黑底 + 原片 + 出处，没有标题和字幕；实时录制，和成片一样长</div></div>{busy === "base" && <span className="spin" />}</button>
           {baseP != null && <div style={{ padding: "6px 0" }}><Bar value={baseP} /><div className="row" style={{ marginTop: 6 }}><div className="grow muted">保持屏幕亮着…</div><button className="btn sm" onClick={() => (sig.current.cancelled = true)}>取消</button></div></div>}
