@@ -25,10 +25,6 @@ jobs:
         run: |
           curl -fsSL "https://sovven.github.io/kclip-studio/data/discover.json" -o /tmp/prev.json || echo "no previous data"
           timeout 25m node scripts/build-discover.mjs public/data/discover.json /tmp/prev.json || cp /tmp/prev.json public/data/discover.json || echo "discover data skipped"
-      - name: 更新 INS 公开报道选题（失败保留已有选题）
-        run: |
-          curl -fsSL "https://sovven.github.io/kclip-studio/data/reels.json" -o /tmp/reels-prev.json || echo "no previous reels"
-          node scripts/build-reels.mjs public/data/reels.json /tmp/reels-prev.json || echo "reels refresh skipped"
       - run: npm run build
       - name: 发布到 gh-pages
         run: |

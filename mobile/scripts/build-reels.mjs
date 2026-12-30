@@ -34,8 +34,12 @@ export function mergeReels(seed=[],old=[],live=[],now=Date.now()){
  const list=[...m.values()].sort((a,b)=>Number(b.speech==="reported")-Number(a.speech==="reported")||Date.parse(b.observedAt)-Date.parse(a.observedAt)||(b.views||0)-(a.views||0));
  const counts=new Map();return list.filter(v=>{const n=counts.get(v.account)||0;counts.set(v.account,n+1);return n<2}).slice(0,36)
 }
-async function main(){
- const seed=read(path.join(path.dirname(out),"reels-seed.json"))||{items:[],trends:[]},old=read(prev)||{items:[]},dates=Array.from({length:4},(_,i)=>new Date(Date.now()-i*864e5).toISOString().slice(0,10));
+export async function refreshReels(output=out,previous=prev){
+ const seed=read(path.join(path.dirname(output),"reels-seed.json"))||{items:[],trends:[]};
+ let old=read(previous);
+ if(!old)try{const r=await fetch("https://sovven.github.io/kclip-studio/data/reels.json",{signal:AbortSignal.timeout(5000)});if(r.ok)old=await r.json()}catch{}
+ old=old||{items:[]};
+ const dates=Array.from({length:4},(_,i)=>new Date(Date.now()-i*864e5).toISOString().slice(0,10));
  const results=await Promise.allSettled(dates.map(async date=>{
   const source=reportBase+date+"/";const r=await fetch(source,{signal:AbortSignal.timeout(8000),headers:{"user-agent":"KCLIP public metadata feed"}});if(!r.ok)throw Error("HTTP "+r.status);
   return reportRows(await r.text(),source,date)
@@ -43,7 +47,7 @@ async function main(){
  const live=results.flatMap(x=>x.status==="fulfilled"?x.value:[]);
  const items=mergeReels(seed.items,old.items,live);
  const trendMap=new Map();for(const t of [...(seed.trends||[]),...(old.trends||[])])if(Date.now()-Date.parse(t.observedAt)<=45*864e5&&!trendMap.has(t.ko))trendMap.set(t.ko,t);
- fs.writeFileSync(out,JSON.stringify({...seed,at:new Date().toISOString(),items,trends:[...trendMap.values()],reportCount:live.length,reportOK:results.filter(x=>x.status==="fulfilled").length},null,2));
+ fs.writeFileSync(output,JSON.stringify({...seed,at:new Date().toISOString(),items,trends:[...trendMap.values()],reportCount:live.length,reportOK:results.filter(x=>x.status==="fulfilled").length},null,2));
  console.log("INS公开报告候选",live.length,"总计",items.length);
 }
-if(process.argv[1]&&path.resolve(process.argv[1])===path.resolve(new URL(import.meta.url).pathname))main().catch(e=>{console.error(e);process.exitCode=1});
+if(process.argv[1]&&path.resolve(process.argv[1])===path.resolve(new URL(import.meta.url).pathname))refreshReels().catch(e=>{console.error(e);process.exitCode=1});

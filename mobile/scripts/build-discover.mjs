@@ -2,8 +2,11 @@
 import { execFile } from "node:child_process";
 import { writeFileSync, mkdirSync, readFileSync, existsSync } from "node:fs";
 import path from "node:path";
+import { refreshReels } from "./build-reels.mjs";
 import { CATEGORIES, CANDIDATE_VERSION, assess, rankCandidates, titleOk, trendTitleOk, BLOCK, NEWS } from "../src/lib/categories.js";
 const OUT=process.argv[2]||"public/data/discover.json";
+// 计划任务来自默认分支，但会检出 mobile。让入口脚本自身更新 INS，无需更改电脑版分支。
+const reelsWork=refreshReels(path.join(path.dirname(OUT),"reels.json"),null).catch(e=>console.warn("INS 公开报道更新失败，保留种子:",String(e.message).slice(0,120)));
 const PREV=process.argv[3]; const DAY=86400000;
 const now=Date.now();
 const read=p=>{try{return p&&existsSync(p)?JSON.parse(readFileSync(p,"utf8")):null}catch{return null}};
@@ -118,3 +121,5 @@ const categories=CATEGORIES.map(c=>({id:c.id,items:rankCandidates(pool,c.id,{now
 mkdirSync(path.dirname(OUT),{recursive:true});
 writeFileSync(OUT,JSON.stringify({schema:CANDIDATE_VERSION,at:now,artists:[],buzz:trends.map(t=>t.title),trends,categories,liveCount:enriched.filter(v=>v.publishedAt).length,rssCount}));
 console.log("发现更新：",categories.map(c=>c.id+":"+c.items.length).join(" "), "韩网趋势",trends.length,"本轮新增验证日期",enriched.filter(v=>v.publishedAt).length);
+
+await reelsWork;
