@@ -25,8 +25,8 @@ export default function JobDetail({ id }: { id: string }) {
           {j.stage.includes("导出") && <div className="muted" style={{ marginTop: 6 }}>正在实时录制成片：请保持屏幕亮着、不要切到别的 App。</div>}
         </div>
       )}
-      {j.status === "failed" && <div className="card" style={{ borderLeft: "3px solid var(--danger)" }}><div className="small" style={{ color: "var(--danger)", marginBottom: 8 }}>{j.error}</div><button className="btn sm" onClick={async () => { await unlockAudio(); enqueue(id); }}><RotateCcw size={14} />重试</button></div>}
-      {j.status === "stopped" && j.src && <div className="card row"><div className="grow small">{j.stage}</div><button className="btn sm" onClick={async () => { await unlockAudio(); enqueue(id); }}><RotateCcw size={14} />继续</button></div>}
+      {j.status === "failed" && <div className="card" style={{ borderLeft: "3px solid var(--danger)" }}><div className="small" style={{ color: "var(--danger)", marginBottom: 8 }}>{j.error}</div><button className="btn sm" onClick={async () => { await unlockAudio(); enqueue(id); }}><RotateCcw size={14} />重试</button>{!j.src && <button className="btn sm" style={{ marginLeft: 8 }} onClick={() => nav.open({ kind: "new", id })}>导入原片 / 设置</button>}</div>}
+      {j.status === "stopped" && (j.src || j.url) && <div className="card row"><div className="grow small">{j.stage}</div><button className="btn sm" onClick={async () => { await unlockAudio(); enqueue(id); }}><RotateCcw size={14} />继续</button></div>}
       {j.needVideo && j.edit && !working && <div className="hint row"><div className="grow">改过的字幕或样式还没导出到成片。</div><button className="btn sm primary" onClick={async () => { await unlockAudio(); enqueue(id); }}>重新导出</button></div>}
       {j.kind === "clip" && j.edit ? (
         <div style={{ position: "sticky", top: -14, zIndex: 4, background: "var(--bg)", padding: "4px 0 10px" }}>

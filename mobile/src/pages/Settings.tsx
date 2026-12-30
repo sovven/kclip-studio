@@ -4,6 +4,7 @@ import { DEFAULT_BASE, DEFAULT_FAST, DEFAULT_MODEL, KEY_PAGE, PROVIDER_NAME, use
 import { testRoute } from "../lib/ai";
 import { transcribeMode } from "../lib/jobs";
 import { COVER_STYLES, PALETTES } from "../lib/layout";
+import { MAX_PROVIDERS, providerUrl, setDownloadKey, hasDownloadKey } from "../lib/download";
 import { newId } from "../lib/db";
 import { IN_CLAUDE } from "../lib/platform";
 import { useNav } from "../lib/nav";
@@ -45,6 +46,47 @@ function RouteSheet({ r, onClose }: { r: ApiRoute; onClose: () => void }) {
   );
 }
 
+function DownloadSettings() {
+  const s = useSettings();
+  const [url, setUrl] = useState("");
+  const [approved, setApproved] = useState(false);
+  const [key, setKey] = useState("");
+  const [revision, refresh] = useState(0);
+  void revision;
+  const add = () => {
+    try {
+      if (!approved || s.downloadProviders.length >= MAX_PROVIDERS) return;
+      const address = providerUrl(url);
+      if (s.downloadProviders.some(p => p.url === address)) throw new Error("此线路已存在");
+      const id = newId("d");
+      setDownloadKey(id, key);
+      s.set({ downloadProviders: [...s.downloadProviders, { id, url: address, authorized: true }] });
+      setUrl(""); setKey(""); setApproved(false); toast("已保存授权线路", "ok");
+    } catch (e) { errToast(e); }
+  };
+  return <>
+    <div className="section-title">原片自动下载（授权 API）</div>
+    <div className="card">
+      <div className="sub">使用自托管或运营者明确允许集成的 Cobalt API，需支持本站 HTTPS / CORS 和同源 MP4 代理。按顺序尝试，最多 5 条。不要填普通下载网站网址或账号 Cookie。</div>
+      <div className="muted" style={{ marginTop: 6 }}>链接将发给你配置的服务；仅处理你有权下载的视频。API 地址保存在本机，专用 API Key 仅保留在本次页面会话，刷新后需重新填；不要使用主要账户密钥。</div>
+      {s.downloadProviders.map((p, i) => <div key={p.id} style={{ marginTop: 12 }}>
+        <div className="row"><div className="grow small" style={{ overflowWrap: "anywhere" }}>{i + 1}. {p.url}</div>
+          <button className="btn sm" disabled={i === 0} onClick={() => { const n = [...s.downloadProviders]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; s.set({ downloadProviders: n }); }}>上移</button>
+          <button className="icon-btn" aria-label="删除下载线路" onClick={() => { setDownloadKey(p.id, ""); s.set({ downloadProviders: s.downloadProviders.filter(x => x.id !== p.id) }); }}><Trash2 size={15}/></button></div>
+        <input className="input" type="password" autoComplete="off" placeholder={hasDownloadKey(p.id) ? "专用 Key 已设置（输入可替换）" : "专用 API Key（可选，刷新会清空）"} onChange={e => { setDownloadKey(p.id, e.target.value); refresh(n => n + 1); }} onBlur={e => { e.currentTarget.value = ""; }} />
+        {hasDownloadKey(p.id) && <button className="btn sm" onClick={() => { setDownloadKey(p.id, ""); refresh(n => n + 1); }}>清除本次 Key</button>}
+      </div>)}
+      {s.downloadProviders.length < MAX_PROVIDERS && <div style={{ marginTop: 12 }}>
+        <label className="field"><span>授权 API 地址</span><input className="input" inputMode="url" value={url} onChange={e => setUrl(e.target.value)} placeholder="https://你的API地址/" /></label>
+        <label className="field"><span>专用 API Key（可选）</span><input className="input" type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)} /></label>
+        <label className="small row"><input type="checkbox" checked={approved} onChange={e => setApproved(e.target.checked)} />我已自托管或获得运营者明确的 API 集成许可</label>
+        <button className="btn sm primary" style={{ marginTop: 8 }} disabled={!url.trim() || !approved} onClick={add}><Plus size={14} />添加下载线路</button>
+      </div>}
+      <div className="muted" style={{ marginTop: 8 }}>GitHub Pages 没有后台下载服务器；页面需保持打开。未配置 API 时仍然可选择本地视频。</div>
+    </div>
+  </>;
+}
+
 export default function Settings() {
   const s = useSettings();
   const nav = useNav();
@@ -82,6 +124,7 @@ export default function Settings() {
         </>
       )}
 
+      {!IN_CLAUDE && <DownloadSettings />}
       <div className="section-title">听写（把韩语台词变成文字）</div>
       <div className="card">
         {IN_CLAUDE ? (
@@ -131,7 +174,7 @@ export default function Settings() {
         <div className="kv"><div className="grow">外观</div><Seg value={s.theme} onChange={(v) => s.set({ theme: v })} options={[{ id: "system", label: "跟随" }, { id: "light", label: "浅色" }, { id: "dark", label: "深色" }]} /></div>
         <div className="kv"><div className="grow">本机存储<div className="muted">视频、作品都只存在这台手机的浏览器里，清理 Safari 网站数据会被删掉</div></div><span className="sub">{usage}</span></div>
       </div>
-      <div className="muted" style={{ textAlign: "center", margin: "16px 0 8px" }}>KCLIP Studio 手机版 · {IN_CLAUDE ? "Claude 会员版" : "网页版"}</div>
+      <div className="muted" style={{ textAlign: "center", margin: "16px 0 8px" }}>KCLIP Studio 手机版 v1.1.0 · {IN_CLAUDE ? "Claude 会员版" : "网页版"}</div>
       {edit && <RouteSheet r={edit} onClose={() => setEdit(null)} />}
       {!IN_CLAUDE && <ErrHint />}
     </>

@@ -11,6 +11,7 @@ import { learnFrom } from "./lessons";
 import { audioCreds, useSettings } from "./settings";
 import { IN_CLAUDE } from "./platform";
 import { loadFontsFor } from "./text";
+import { downloadSource } from "./download";
 import { transcribeLocal } from "./whisperLocal";
 
 export type Status = "draft" | "queued" | "running" | "done" | "failed" | "stopped";
@@ -98,17 +99,22 @@ export function newJob(p: Partial<Job>): Job {
 }
 
 // ---------- 原片 ----------
-export async function attachVideo(id: string, file: File) {
+export async function attachVideo(id: string, file: File, auto = false, signal?: AbortSignal) {
   const key = `src:${id}`;
-  await blobSet(key, file);
-  dropUrl(key);
   const url = URL.createObjectURL(file);
   try {
     const v = await loadVideo(url);
     const duration = v.duration;
+    if (auto && (duration > 180 || !v.videoWidth || !v.videoHeight)) throw new Error("下载视频过长或无有效画面");
     if (!isFinite(duration) || duration <= 0) throw new Error("读不出视频长度：换一个文件试试");
     const th = await grabFrame(v, Math.min(1, duration / 3), 180);
     const crop = await detectCrop(v, 0, duration).catch(() => ({ x: 0, y: 0, w: v.videoWidth, h: v.videoHeight }));
+    if (auto) await decodeAudio(file);
+    signal?.throwIfAborted();
+    if (!getJob(id)) throw new Error("任务不存在");
+    await blobSet(key, file);
+    dropUrl(key);
+    signal?.throwIfAborted();
     patch(id, (j) => ({ src: { key, name: file.name, duration, w: v.videoWidth, h: v.videoHeight, type: file.type }, trim: { start: 0, end: duration }, crop, cropManual: false, thumb: toJpeg(th, 0.6), title: j.title || file.name.replace(/\.[^.]+$/, ""), stage: "视频已就绪", out: undefined, cover: undefined }));
   } finally { URL.revokeObjectURL(url); }
 }
@@ -130,7 +136,7 @@ export function transcribeMode(m: string) {
 }
 
 // ---------- 队列 ----------
-const cancels = new Map<string, { cancelled: boolean }>();
+const cancels = new Map<string, { cancelled: boolean; controller: AbortController }>();
 let pumping = false;
 export type Gate = () => Promise<void>;
 // 导出需要页面在前台、屏幕亮着；如果声音没解锁，UI 会弹按钮让用户点一下
@@ -143,7 +149,7 @@ export function enqueue(id: string) {
 }
 export function stopJob(id: string) {
   const c = cancels.get(id);
-  if (c) c.cancelled = true;
+  if (c) { c.cancelled = true; c.controller.abort(); }
   const j = getJob(id);
   if (j && (j.status === "queued" || j.status === "running")) patch(id, { status: "stopped", stage: "已停止", progress: 0 });
 }
@@ -155,7 +161,7 @@ async function pump() {
     for (;;) {
       const next = [...useJobs.getState().jobs].filter((j) => j.status === "queued").sort((a, b) => a.order - b.order)[0];
       if (!next) break;
-      const sig = { cancelled: false };
+      const sig = { cancelled: false, controller: new AbortController() };
       cancels.set(next.id, sig);
       useJobs.setState({ running: next.id });
       patch(next.id, { status: "running", error: undefined });
@@ -177,10 +183,19 @@ const check = (sig: { cancelled: boolean }) => { if (sig.cancelled) throw new Er
 const step = (id: string, stage: string, progress: number) => patch(id, { stage, progress });
 
 // ---------- 流水线 ----------
-async function runPipeline(id: string, sig: { cancelled: boolean }) {
+async function runPipeline(id: string, sig: { cancelled: boolean; controller: AbortController }) {
   let j = getJob(id)!;
-  if (!j.src) throw new Error("还没选视频");
   const s = useSettings.getState();
+  if (!j.src && !IN_CLAUDE && j.url) {
+    await downloadSource(j.url, s.downloadProviders, {
+      signal: sig.controller.signal,
+      onAttempt: (i, total) => step(id, `正在下载原片（授权线路 ${i}/${total}）`, 0.01),
+      accept: (file) => attachVideo(id, file, true, sig.controller.signal),
+    });
+    check(sig);
+    j = getJob(id)!;
+  }
+  if (!j.src) throw new Error("还没选视频");
   const src = await openSrc(j);
   try {
     if (!j.crop) { step(id, "识别画面区域", 0.03); patch(id, { crop: await detectCrop(src.v, j.trim.start, j.trim.end) }); }

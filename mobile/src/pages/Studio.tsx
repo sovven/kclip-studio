@@ -30,7 +30,7 @@ export default function Studio() {
   return (
     <>
       <div className="top"><h1>制作</h1><button className="btn primary sm" onClick={create}><Plus size={16} />新建</button></div>
-      <div className="hint">用手机里的视频做双语字幕成片：选视频 → AI 听写、翻译、写标题和文案 → 自动出成片和 3:4 封面。导出时要保持屏幕亮着、停在这个页面。</div>
+      <div className="hint">用公开链接（已配置授权下载 API）或手机里的视频做双语字幕成片：获取原片 → AI 听写、翻译、写标题和文案 → 自动出成片和 3:4 封面。导出时要保持屏幕亮着、停在这个页面。</div>
       {active.length === 0 ? (
         <Empty icon={<Film size={36} />} title="没有正在做的视频">点右上角「新建」，或者去「发现」挑一条。</Empty>
       ) : (
@@ -74,7 +74,7 @@ function Row({ j }: { j: Job }) {
       <div className="thumb" onClick={open} style={{ backgroundImage: j.thumb ? `url(${j.thumb})` : undefined }} />
       <div className="grow" onClick={open}>
         <div className="row" style={{ gap: 6 }}><span className={`badge ${cls}`}>{text}</span><span className="ellipsis" style={{ fontWeight: 600 }}>{j.zhTitle || j.title || "未命名"}</span></div>
-        <div className="muted clamp2" style={{ margin: "4px 0" }}>{j.status === "failed" ? j.error : j.src ? j.stage : "还没选视频"}</div>
+        <div className="muted clamp2" style={{ margin: "4px 0" }}>{j.status === "failed" ? j.error : j.src || j.status === "running" || j.status === "queued" ? j.stage : "还没选视频"}</div>
         {(j.status === "running" || j.status === "queued") && <Bar value={j.progress} />}
       </div>
       <div className="row" style={{ gap: 4, flexDirection: "column" }}>

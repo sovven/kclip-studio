@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Film, Wand2, Link2 } from "lucide-react";
+import { BROWSER_DOWNLOADS, youtubeLink } from "../lib/download";
 import { attachVideo, enqueue, transcribeMode, useJobs } from "../lib/jobs";
 import { geminiRoute } from "../lib/ai";
 import { audioCreds } from "../lib/settings";
@@ -23,6 +24,7 @@ export default function NewJob({ id }: { id: string }) {
   const [url, setUrl] = useState("");
   const [cur, setCur] = useState(0);
   const hasAI = useSettings((s) => (IN_CLAUDE && s.useClaudePlan) || s.routes.some((r) => r.apiKey));
+  const providers = useSettings((s) => s.downloadProviders);
   const tmode = useSettings((s) => { void s.routes; void s.audioKey; return transcribeMode(s.transcribe); });
   const audioOk = tmode === "local" || tmode === "subs" || (tmode === "gemini" && !!geminiRoute()) || (tmode === "openai" && !!audioCreds());
 
@@ -44,6 +46,8 @@ export default function NewJob({ id }: { id: string }) {
   useEffect(paint, [j?.crop, cur, url]); // eslint-disable-line
 
   if (!j) return null;
+  const working = j.status === "running" || j.status === "queued";
+  const canDownload = !IN_CLAUDE && !!youtubeLink(j.url || "") && providers.length > 0;
   const close = () => nav.back();
   const pick = () => fileRef.current?.click();
   const onFile = (f?: File) => f && run("file", async () => { await attachVideo(id, f); toast("视频已读取", "ok"); });
@@ -65,6 +69,7 @@ export default function NewJob({ id }: { id: string }) {
   const autoCrop = () => run("crop", async () => { const v = await loadVideo(url); patch(id, { crop: await detectCrop(v, j.trim.start, j.trim.end), cropManual: false }); });
   const fetchInfo = () => run("link", async () => { const v = await resolveLink(j.url || ""); patch(id, { title: j.title || v.title || "", channel: v.channel || j.channel }); toast(v.title ? "已读取标题和频道" : "读不到标题，手动填一下就行"); });
   const start = async () => {
+    if (working || busy || (!j.src && !canDownload)) return;
     if (!hasAI) return toast(IN_CLAUDE ? "先到「设置」打开「用我的 Claude 会员」" : "先到「设置」添加 Gemini、GPT 或 Claude 的 API Key", "err");
     if (!audioOk) return toast("这种听写方式缺 Key：到「设置」添加 Gemini 或 OpenAI，或改成「手机本地听写」", "err");
     await unlockAudio();
@@ -75,7 +80,7 @@ export default function NewJob({ id }: { id: string }) {
   return (
     <Sheet open full onClose={close} title={j.edit ? "制作设置" : "新建视频"}>
       <input ref={fileRef} type="file" accept="video/*" hidden onChange={(e) => onFile(e.target.files?.[0] || undefined)} />
-      {!j.src ? (
+      {working ? <div className="hint">{j.stage}。请返回作品详情查看进度。</div> : !j.src ? (
         <button className="card" style={{ width: "100%", border: "2px dashed var(--line)", padding: 28, textAlign: "center" }} onClick={pick}>
           {busy === "file" ? <span className="spin" /> : <Film size={36} />}
           <div style={{ fontWeight: 700, marginTop: 8 }}>选择手机里的视频</div>
@@ -112,14 +117,23 @@ export default function NewJob({ id }: { id: string }) {
       )}
 
       <div className="card">
-        <label className="field"><span>视频链接（选填，用来写出处）</span>
-          <div className="row"><input className="input grow" value={j.url || ""} onChange={(e) => patch(id, { url: e.target.value })} placeholder="https://youtube.com/shorts/…" inputMode="url" />
+        {!j.src && !IN_CLAUDE && <div className="sub" style={{ marginBottom: 10 }}>贴公开 YouTube / Shorts 链接并选择样式，点一键制作，按设置中的授权线路自动下载。不需另外选文件。</div>}
+        <label className="field"><span>视频链接（自动下载 / 出处）</span>
+          <div className="row"><input className="input grow" value={j.url || ""} disabled={working} onChange={(e) => patch(id, { url: e.target.value })} placeholder="https://youtube.com/shorts/…" inputMode="url" />
             <button className="icon-btn" onClick={fetchInfo} disabled={!j.url} aria-label="读取标题">{busy === "link" ? <span className="spin" /> : <Link2 size={16} />}</button></div></label>
         <label className="field"><span>标题（AI 会参考）</span><input className="input" value={j.title} onChange={(e) => patch(id, { title: e.target.value })} placeholder="原视频标题，或你想做的方向" /></label>
         <label className="field"><span>频道 / 节目名（选填）</span><input className="input" value={j.channel || ""} onChange={(e) => patch(id, { channel: e.target.value })} placeholder="比如：런닝맨 / 짠한형" /></label>
         <label className="field" style={{ marginBottom: 0 }}><span>给 AI 的备注（选填）</span><textarea className="input" rows={2} value={j.note || ""} onChange={(e) => patch(id, { note: e.target.value })} placeholder="比如：重点讲 '진짜요?' 这个口语" /></label>
       </div>
 
+      {!j.src && !IN_CLAUDE && !working && <div className="card">
+        {providers.length ? <div className="sub">已设置 {providers.length} 条授权下载线路，按顺序自动尝试。</div> : <div className="sub">自动下载尚未配置。需要有明确许可的 API，<button className="btn sm" onClick={() => nav.go("settings")}>去设置</button></div>}
+        {j.status === "failed" && <div className="small" style={{ color: "var(--danger)", marginTop: 8 }}>{j.error}</div>}
+        <details style={{ marginTop: 8 }}><summary className="sub">普通网页备援（手动下载后选文件）</summary>
+          <div className="muted">仅用于有权处理的视频。下列是外部网页，不会自动调用其 API，也不保证可用。</div>
+          {BROWSER_DOWNLOADS.map(p => <a key={p.url} href={p.url} target="_blank" rel="noopener noreferrer" className="btn sm" style={{ margin: "6px 5px 0 0" }}>{p.name}</a>)}
+        </details>
+      </div>}
       <div className="card">
         <div className="section-title" style={{ marginTop: 0 }}>字幕高亮色</div>
         <div className="swatches">{Object.entries(PALETTES).map(([k, p]) => <button key={k} className={`swatch ${j.palette === k ? "on" : ""}`} style={{ background: p.accent }} aria-label={p.name} onClick={() => patch(id, { palette: k, needVideo: !!j.out, needCover: true })} />)}</div>
@@ -128,7 +142,7 @@ export default function NewJob({ id }: { id: string }) {
       </div>
 
       {(!hasAI || !audioOk) && <div className="hint">还差一步：到「设置」添加 {hasAI ? "" : IN_CLAUDE ? "打开「用我的 Claude 会员」" : "Gemini、GPT 或 Claude 的 API Key"}{!hasAI && !audioOk ? "，" : ""}{audioOk ? "" : "听写用的 Gemini 或 OpenAI Key（或改成手机本地听写）"}。</div>}
-      <button className="btn primary big" disabled={!j.src || j.status === "running" || j.status === "queued"} onClick={() => start().catch(errToast)}>{j.status === "queued" || j.status === "running" ? "制作中…" : j.edit ? "重新制作" : "开始制作"}</button>
+      <button className="btn primary big" disabled={(!j.src && !canDownload) || working || !!busy} onClick={() => start().catch(errToast)}>{j.status === "queued" || j.status === "running" ? "制作中…" : j.edit ? "重新制作" : !j.src ? "一键下载并制作" : "开始制作"}</button>
       <div className="muted" style={{ textAlign: "center", marginTop: 8 }}>听写和 AI 写字幕约 1–2 分钟，然后导出成片（要保持屏幕亮着）。</div>
     </Sheet>
   );

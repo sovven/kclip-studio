@@ -1,6 +1,7 @@
 // 设置都存在这台手机的浏览器里（localStorage），不上传任何服务器
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import type { DownloadProvider } from "./download";
 import { IN_CLAUDE } from "./platform";
 
 export type Provider = "gemini" | "openai" | "anthropic";
@@ -17,6 +18,7 @@ export const KEY_PAGE: Record<Provider, string> = { gemini: "https://aistudio.go
 
 type S = {
   routes: ApiRoute[];
+  downloadProviders: DownloadProvider[];
   active: string;
   useClaudePlan: boolean; // 只在 Claude 网页版：用会员，不用 Key
   audioKey: string;
@@ -36,6 +38,7 @@ export const useSettings = create<S>()(
   persist(
     (set) => ({
       routes: [],
+      downloadProviders: [],
       active: "",
       useClaudePlan: IN_CLAUDE,
       audioKey: "",
