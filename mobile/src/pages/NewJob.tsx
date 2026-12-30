@@ -117,7 +117,7 @@ export default function NewJob({ id }: { id: string }) {
       )}
 
       <div className="card">
-        {!j.src && !IN_CLAUDE && <div className="sub" style={{ marginBottom: 10 }}>贴公开 YouTube / Shorts 链接并选择样式，点一键制作，按设置中的授权线路自动下载。不需另外选文件。</div>}
+        {!j.src && !IN_CLAUDE && <div className="sub" style={{ marginBottom: 10 }}>{j.url?.includes("instagram.com/")?"INS 原帖已关联。当前自动下载线路只支持 YouTube；请选择你自己拥有或获得授权的原片文件，再一键制作。":"贴公开 YouTube / Shorts 链接并选择样式，点一键制作，按设置中的授权线路自动下载。不需另外选文件。"}</div>}
         <label className="field"><span>视频链接（自动下载 / 出处）</span>
           <div className="row"><input className="input grow" value={j.url || ""} disabled={working} onChange={(e) => patch(id, { url: e.target.value })} placeholder="https://youtube.com/shorts/…" inputMode="url" />
             <button className="icon-btn" onClick={fetchInfo} disabled={!j.url} aria-label="读取标题">{busy === "link" ? <span className="spin" /> : <Link2 size={16} />}</button></div></label>
@@ -126,7 +126,7 @@ export default function NewJob({ id }: { id: string }) {
         <label className="field" style={{ marginBottom: 0 }}><span>给 AI 的备注（选填）</span><textarea className="input" rows={2} value={j.note || ""} onChange={(e) => patch(id, { note: e.target.value })} placeholder="比如：重点讲 '진짜요?' 这个口语" /></label>
       </div>
 
-      {!j.src && !IN_CLAUDE && !working && <div className="card">
+      {!j.src && !IN_CLAUDE && !working && !j.url?.includes("instagram.com/") && <div className="card">
         {providers.length ? <div className="sub">已设置 {providers.length} 条授权下载线路，按顺序自动尝试。</div> : <div className="sub">自动下载尚未配置。需要有明确许可的 API，<button className="btn sm" onClick={() => nav.go("settings")}>去设置</button></div>}
         {j.status === "failed" && <div className="small" style={{ color: "var(--danger)", marginTop: 8 }}>{j.error}</div>}
         <details style={{ marginTop: 8 }}><summary className="sub">普通网页备援（手动下载后选文件）</summary>

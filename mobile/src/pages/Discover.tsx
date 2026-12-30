@@ -5,7 +5,7 @@ import { geminiRoute } from "../lib/ai";
 import { unlockAudio } from "../lib/media";
 import { youtubeLink } from "../lib/download";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, RefreshCw, Search, Sparkles, ThumbsDown, ExternalLink, Clapperboard, Trash2, Link2, Flame, SlidersHorizontal, ChevronRight } from "lucide-react";
+import { Plus, RefreshCw, Search, Sparkles, ThumbsDown, ExternalLink, Clapperboard, Trash2, Link2, Flame, SlidersHorizontal, ChevronRight, Instagram, Copy } from "lucide-react";
 import { allCategories, aiPicks, buzzTopics, categoryItems, fmtViews, loadData, resolveLink, search, useDiscover, ytSearchUrl, type Video, type Trend } from "../lib/discover";
 import { useJobs, newJob, enqueue, transcribeMode } from "../lib/jobs";
 import { useNav } from "../lib/nav";
@@ -13,10 +13,14 @@ import { useSettings, audioCreds } from "../lib/settings";
 import { Empty, Sheet, errToast, toast, useAsync, askConfirm } from "../components/ui";
 
 const PICKS = "__picks";
-const BENCHMARK="__benchmark", AI_IDEAS="__ai_ideas";
-const FILTERS=[{id:"hot",label:"推荐"},{id:"stars",label:"明星综艺"},{id:"fun",label:"搞笑共鸣"},{id:"campus",label:"校园职场"},{id:"china",label:"明星来中国"}];
+const BENCHMARK="__benchmark", AI_IDEAS="__ai_ideas", REELS="__reels";
+const FILTERS=[{id:"hot",label:"YouTube"},{id:REELS,label:"INS 热门"},{id:"stars",label:"明星综艺"},{id:"fun",label:"搞笑共鸣"},{id:"campus",label:"校园职场"},{id:"china",label:"明星来中国"}];
 const GROUPS:Record<string,string[]>={stars:["idol","variety","talk"],fun:["relationship","daily","animation","drama"],campus:["campus","life"],china:["china"]};
 type Benchmark = {account:string;source:string;observedAt:string;sampleCount:number;note:string;otherAccounts?:{account:string;sampleCount:number;source:string;finding:string}[];sources?:{name:string;type:string;instagram?:string;youtube:string;evidence:string}[];travel?:{title:string;detail:string;url:string}[];cases:{title:string;date:string;likes:number;saves?:number;comments:number;duration:number;format:string;why:string;url:string;original?:string}[];signals:{theme:string;evidence:string;principle:string}[];ideas:{title:string;hook:string;format:string;script:string;expressions:string[]}[]};
+
+type Reel={id:string;url:string;account:string;title:string;originalTitle:string;publishedAt:string|null;duration:number|null;views:number|null;likes?:number|null;observedAt:string;reason:string;speech:"reported"|"unknown";evidence:string;rights:string};
+type ReelData={at:string;items:Reel[];trends?:{title:string;ko:string;observedAt:string;reason:string;source:string;youtube?:string;youtubeViews?:number}[];reportCount?:number;reportOK?:number};
+const safeReel=(v:Reel)=>v&&/^https:\/\/www\.instagram\.com\/reel\/[\w-]{8,20}\/$/.test(v.url)&&/^https:\/\//.test(v.evidence)&&v.rights!=="prohibited";
 
 // 竖版封面（oardefault）很多视频没有，会显示灰色占位图；统一用一定存在的 hqdefault，居中裁成竖图
 const ytThumb = (v: { id?: string; thumb?: string }) => { const id = /^[\w-]{11}$/.test(v.id || "") ? v.id : /i\.ytimg\.com\/vi\/([\w-]{11})\//.exec(v.thumb || "")?.[1]; return id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : v.thumb || ""; };
@@ -24,7 +28,7 @@ const ytThumb = (v: { id?: string; thumb?: string }) => { const id = /^[\w-]{11}
 export default function Discover() {
   const st = useDiscover();
   const cats = useMemo(() => allCategories(), [st.custom, st.removed]);
-  const [cat, setCat] = useState<string>(() => localStorage.getItem("kclip-cat-v4") || "hot");
+  const [cat, setCat] = useState<string>(() => new URLSearchParams(location.search).get("tab")==="ins"?REELS:localStorage.getItem("kclip-cat-v4") || "hot");
   const [items, setItems] = useState<Video[]>([]);
   const [info, setInfo] = useState<{ at: number; live: boolean; error?: string }>({ at: 0, live: false });
   const [loading, setLoading] = useState(false);
@@ -38,7 +42,15 @@ export default function Discover() {
   const [topics, setTopics] = useState<{ zh: string; ko: string; why: string }[]>([]);
   const [trends, setTrends] = useState<Trend[]>([]);
   const request=useRef(0);
-  const special=cat===BENCHMARK||cat===AI_IDEAS;
+  const special=cat===BENCHMARK||cat===AI_IDEAS||cat===REELS;
+  const [reels,setReels]=useState<ReelData|null>(null);
+  const [reelQuery,setReelQuery]=useState("");
+  const [reelError,setReelError]=useState(false);
+  async function loadReels(){
+    const n=++request.current;setLoading(true);setReelError(false);
+    try{const r=await fetch("./data/reels.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw Error("INS data unavailable");const data:ReelData=await r.json();if(n===request.current)setReels({...data,items:(data.items||[]).filter(safeReel)});}
+    catch{if(n===request.current)setReelError(true)}finally{if(n===request.current)setLoading(false)}
+  }
   const [benchmark,setBenchmark]=useState<Benchmark|null>(null);
   useEffect(()=>{let active=true;fetch("./data/benchmark.json").then(r=>r.ok?r.json():null).then(b=>{if(active&&b)setBenchmark(b)}).catch(()=>{});return()=>{active=false}},[]);
   const jobs = useJobs((s) => s.jobs);
@@ -51,6 +63,7 @@ export default function Discover() {
   const doneIds = useMemo(() => new Set(jobs.map((j) => j.url && /([\w-]{11})/.exec(j.url.split(/shorts\/|v=|youtu\.be\//)[1] || "")?.[1]).filter(Boolean)), [jobs]);
 
   const load = async (fresh = false) => {
+    if(cat===REELS){await loadReels();return;}
     if (cat === PICKS || special) { ++request.current;setLoading(false);return; }
     const group=GROUPS[cat];
     const c = cats.find((x) => x.id === cat) || cats[0];
@@ -68,7 +81,7 @@ export default function Discover() {
     catch (e) { if(n===request.current)errToast(e); }
     finally { if(n===request.current)setLoading(false); }
   };
-  useEffect(() => { localStorage.setItem("kclip-cat-v4", cat); setOffset(0);setShown(10);load(); }, [cat]); // eslint-disable-line
+  useEffect(() => { localStorage.setItem("kclip-cat-v4", cat); setOffset(0);setShown(10);setReelQuery("");setResults(null);load(); }, [cat]); // eslint-disable-line
   useEffect(() => { if (cat === "hot" && hasAI) buzzTopics().then(setTopics).catch(() => {}); }, [cat, hasAI]);
 
   const list = [...new Map((results ?? (cat === PICKS ? st.picks?.items || [] : items)).filter((v) => !st.hidden.includes(v.id) && !(hideDone && doneIds.has(v.id))).map(v=>[v.id,v])).values()];
@@ -78,8 +91,9 @@ export default function Discover() {
 
   const onSearch = () => run("search", async () => {
     const text = q.trim();
-    if (!text) { setResults(null); return; }
+    if (!text) { setResults(null);setReelQuery(""); return; }
     if (/^https?:\/\//.test(text)) { const v = await resolveLink(text); await make({ ...(v as Video), url: text }); setQ(""); return; }
+    if(cat===REELS){setReelQuery(text.toLowerCase());return;}
     try { setResults(await search(text)); }
     catch (e) {
       if ((e as Error).message === "NO_KEY") { window.open(ytSearchUrl(text), "_blank"); toast("没填 YouTube Key，已打开 YouTube 搜索：找到想做的视频后，复制链接贴回来"); }
@@ -92,7 +106,7 @@ export default function Discover() {
       <div className="top"><h1>发现</h1><div className="row" style={{gap:4}}><button className="icon-btn" onClick={() => load(true)} aria-label="刷新">{loading ? <span className="spin" /> : <RefreshCw size={18} />}</button><button className="icon-btn" onClick={()=>setMore(true)} aria-label="更多选题与设置"><SlidersHorizontal size={19}/></button></div></div>
       <div className="row" style={{ marginBottom: 10 }}>
         <div className="grow" style={{ position: "relative" }}>
-          <input className="input" placeholder="搜索韩语选题，或贴原片链接" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && onSearch()} enterKeyHint="search" style={{ paddingRight: 40 }} />
+          <input className="input" placeholder={cat===REELS?"筛选 INS 热门，或贴原片链接":"搜索韩语选题，或贴原片链接"} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && onSearch()} enterKeyHint="search" style={{ paddingRight: 40 }} />
           <button className="icon-btn" style={{ position: "absolute", right: 4, top: 4, height: 34, width: 34 }} onClick={onSearch}>{busy === "search" ? <span className="spin" /> : /^https?:/.test(q) ? <Link2 size={16} /> : <Search size={16} />}</button>
         </div>
       </div>
@@ -112,7 +126,7 @@ export default function Discover() {
         <div className="section-title">韩网近期热议</div>
         {trends.slice(0,8).map(t=><div className="row" key={t.query} style={{padding:"7px 0"}}><div className="grow small">{t.title}<div className="muted"><a href={t.url} target="_blank" rel="noreferrer">{t.source} ↗</a></div></div><button className="btn sm" onClick={()=>{setMore(false);setQ(t.query);if(hasKey)run("search",async()=>setResults(await search(t.query)));else window.open(ytSearchUrl(t.query),"_blank","noopener,noreferrer")}}>找原片</button></div>)}
         {topics.length>0&&<details><summary className="muted">AI 解读趋势</summary>{topics.map(t=><button key={t.zh} className="chip" onClick={()=>{setMore(false);setQ(t.ko);window.open(ytSearchUrl(t.ko),"_blank","noopener,noreferrer")}}>{t.zh}</button>)}</details>}
-        <div className="muted" style={{margin:"12px 0"}}>近三个月优先，四五个月内高热度也可；公开视频元数据不代表已获转载许可。Instagram 仅官方账号入口。</div>
+        <div className="muted" style={{margin:"12px 0"}}>近三个月优先，四五个月内高热度也可；公开视频元数据不代表已获转载许可。INS 栏目收录有公开统计的具体 Reels，非官方全站排行榜。</div>
       </Sheet>
       {!results && cat === PICKS && (
         <div className="card">
@@ -120,6 +134,7 @@ export default function Discover() {
             <button className="btn primary sm" disabled={!!busy} onClick={() => run("picks", aiPicks)}>{busy === "picks" ? <span className="spin" /> : <Sparkles size={14} />}{st.picks ? "重新挑" : "开始挑"}</button></div>
         </div>
       )}
+      {!results&&cat===REELS&&<ReelsPane data={reels} loading={loading} failed={reelError} q={reelQuery} clear={()=>{setQ("");setReelQuery("")}} hidden={st.hidden} done={hideDone?new Set(jobs.map(j=>j.url).filter(Boolean)):new Set()} onHide={id=>st.set({hidden:[...st.hidden,id]})}/>}
       {!results && cat===BENCHMARK&&<BenchmarkPane b={benchmark} mode="cases"/>}
       {!results && cat===AI_IDEAS&&<BenchmarkPane b={benchmark} mode="ideas"/>}
       {!results&&!special&&cat!==PICKS&&<div className="discovery-status">
@@ -137,6 +152,24 @@ export default function Discover() {
       <AddCategory open={adding} onClose={() => setAdding(false)} onAdded={(id) => setCat(id)} />
     </>
   );
+}
+
+function ReelsPane({data,loading,failed,q,clear,hidden,done,onHide}:{data:ReelData|null;loading:boolean;failed:boolean;q:string;clear:()=>void;hidden:string[];done:Set<string|undefined>;onHide:(id:string)=>void}){
+  const list=(data?.items||[]).filter(v=>!hidden.includes("ig:"+v.id)&&!done.has(v.url)&&(!q||[v.title,v.originalTitle,v.account,v.reason].join(" ").toLowerCase().includes(q)));
+  if(!data)return <Empty title={failed?"INS 选题暂时读取失败":"正在读取 INS 热门…"}>{failed?"点右上角刷新重试。":""}</Empty>;
+  return <>
+    <div className="discovery-status"><span>INS · {list.length} 条具体原帖</span>{q?<button className="btn sm ghost" onClick={clear}>清除筛选</button>:<span>{data.at.slice(5,10)} 更新{loading?"中":""}</span>}</div>
+    {list.map(v=><article className="card reel-card" key={v.id}>
+      <div className="row" style={{gap:8,alignItems:"flex-start"}}><div className="reel-icon" aria-hidden><Instagram size={20}/></div><div className="grow" style={{minWidth:0}}><div className="reel-title">{v.title}</div><div className="muted ellipsis">{v.account} · {v.publishedAt?v.publishedAt.slice(5,10):"发布日期待核"}{v.duration?" · "+Math.round(v.duration)+"秒":""}</div></div><button className="icon-btn" aria-label="不感兴趣" onClick={()=>onHide("ig:"+v.id)}><ThumbsDown size={15}/></button></div>
+      <div className="reel-metrics"><b>{v.views?fmtViews(v.views)+"播放":v.likes?fmtViews(v.likes)+"赞":"热度待核"}</b><span className="muted">{v.observedAt.slice(5,10)} 观测 · {v.speech==="reported"?"韩语对白有报道":"待确认对白"}</span></div>
+      <div className="small" style={{lineHeight:1.45}}>{v.reason}</div>
+      <div className="btns reel-actions"><a className="btn primary" href={v.url} target="_blank" rel="noreferrer">看原片 ↗</a><button className="btn" onClick={()=>make({title:v.title,url:v.url,channel:v.account,editorialReason:v.reason+"。Instagram 原帖需核对取得授权；仅使用本人上传或有权处理的原片，不保留未经授权的背景音乐。"},false).catch(errToast)}>准备制作</button><button className="icon-btn" aria-label="复制原片链接" onClick={()=>copyText(v.url).then(ok=>toast(ok?"已复制原片链接":"复制失败",ok?"ok":"err"))}><Copy size={16}/></button></div>
+      <details className="discovery-details"><summary>统计来源</summary><a href={v.evidence} target="_blank" rel="noreferrer">公开统计记录 ↗</a><div>{v.originalTitle}</div><div>第三方历史观测，并非实时全站排行。Instagram 自动下载未接入，制作时需要有权使用的原片。</div></details>
+    </article>)}
+    {!list.length&&<Empty title="没有匹配的 Reels">试试清除筛选或刷新。</Empty>}
+    {!!data.trends?.length&&<details className="card"><summary className="small">韩网热梗 · 跨平台原创灵感</summary>{data.trends.map(t=><div className="reel-trend" key={t.ko}><b className="small">{t.title}</b><div className="muted">{t.ko} · {t.observedAt.slice(5,10)}</div><div className="small">{t.reason}</div><div className="btns"><a className="btn sm" href={t.source} target="_blank" rel="noreferrer">趋势来源 ↗</a>{t.youtube&&<a className="btn sm" href={t.youtube} target="_blank" rel="noreferrer">YouTube例子{t.youtubeViews?" · "+fmtViews(t.youtubeViews)+"播放":""}</a>}<button className="btn sm" onClick={()=>copyText("请围绕这个韩网新梗创作原创韩语短视频："+t.title+" / "+t.ko+"。"+t.reason+"；韩语旁白、中文讲解、精致竖屏动画，不复制原作画面、音乐或表演。").then(ok=>toast(ok?"已复制原创需求":"复制失败",ok?"ok":"err"))}>原创需求</button></div></div>)}</details>}
+    <div className="muted" style={{padding:"4px 2px 14px"}}>真实原帖入口与注明日期的第三方统计；并非 Instagram 官方全站排行榜。已授权原片可进入制作。</div>
+  </>;
 }
 
 async function make(v: Partial<Video>, quick=false) {

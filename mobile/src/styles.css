@@ -160,3 +160,14 @@ video.player { width: 100%; max-height: 62dvh; background: #000; border-radius: 
 .discovery-details a { display: block; padding-top: 5px; }
 @media(min-width:600px) { .discovery-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .discovery-grid .vthumb { min-width: 92px; } }
 @media(max-width:350px) { .discovery-grid .vthumb { min-width:88px; } .discovery-grid .vbody { padding:8px; } }
+
+/* INS 独立来源，用清晰的数据卡片代替不能稳定获取的缩略图。 */
+.reel-card { padding: 12px; margin-bottom: 8px; }
+.reel-icon { display: grid; place-items:center; width:38px;height:38px;border-radius:12px;background:var(--card2);color:var(--accent);flex:none; }
+.reel-title { font-size:15px; font-weight:700; line-height:1.4; overflow-wrap:anywhere; }
+.reel-metrics { display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; margin:9px 0 6px; }
+.reel-metrics b { font-size:17px; color:var(--accent); }
+.reel-actions { margin:10px 0 7px; gap:6px; align-items:center; }
+.reel-actions .btn { flex:1; min-width:0; height:38px; }
+.reel-trend { border-top:1px solid var(--line);padding:10px 0; }
+.reel-trend .btns { margin-top:6px;flex-wrap:wrap; }
