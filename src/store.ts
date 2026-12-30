@@ -13,6 +13,7 @@ export type Video = {
   category: string;
   topic?: string; // 今日热点里它对应的话题或艺人
   vertical?: boolean;
+  metadataUnavailable?: boolean;
   meta?: { speech?: "ko" | "none" | "other"; desc?: string };
   ai?: { zh_title: string; summary: string; why: string; tags: string[]; cover_style: CoverStyle; score: number };
 };
@@ -32,6 +33,7 @@ export type Job = {
   createdAt?: number;
   last: string;
   error?: string;
+  sourceProvider?: string;
   startedAt?: number;
   finishedAt?: number;
   checked?: boolean;

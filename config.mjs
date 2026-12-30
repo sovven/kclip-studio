@@ -42,7 +42,7 @@ export function createConfig({ ROOT, JOBS }) {
   const first = (...xs) => xs.find(Boolean) || "";
 
   const cfg = {
-    get ytdlp() { return first(env("ytdlp"), isFile(saved.ytdlp) && saved.ytdlp, which("yt-dlp")); },
+    get ytdlp() { const bundled = path.join(ROOT, "vendor", "yt-dlp-venv", WIN ? "Scripts/yt-dlp.exe" : "bin/yt-dlp"); return first(env("ytdlp"), isFile(saved.ytdlp) && saved.ytdlp, isFile(bundled) && bundled, which("yt-dlp")); },
     get ffmpeg() { return which("ffmpeg"); },
     get ffprobe() { return which("ffprobe"); },
     get whisper() { return first(env("whisper"), isFile(saved.whisper) && saved.whisper, which("whisper-cli"), which("whisper-cpp")); },
@@ -81,7 +81,7 @@ export function createConfig({ ROOT, JOBS }) {
     const skill = cfg.skill;
     return [
       { id: "node", label: "Node.js 22+", need: "运行", ok: node >= 22, detail: `v${process.versions.node}`, url: "https://nodejs.org" },
-      { id: "ytdlp", label: "yt-dlp", need: "发现、制作", ok: !!cfg.ytdlp, detail: cfg.ytdlp, edit: "ytdlp", cmd: install("winget install yt-dlp.yt-dlp", "brew install yt-dlp", "pipx install yt-dlp"), hint: "找视频、下载视频都靠它" },
+      { id: "ytdlp", label: "yt-dlp", need: "发现、制作", ok: !!cfg.ytdlp, detail: cfg.ytdlp, edit: "ytdlp", cmd: "npm run setup:ytdlp", hint: "安装官方完整下载工具（含 JS 依赖），不需要浏览器 Cookie 或第三方下载站；如已配置自定义路径，注意优先使用该路径" },
       { id: "ai", label: "AI（Claude Code 或 Codex）", need: "AI 精选、制作、模板", ok: !!(cfg.claude || cfg.codex), detail: [cfg.claude && "claude", cfg.codex && "codex"].filter(Boolean).join(" + "), cmd: "npm i -g @anthropic-ai/claude-code", hint: "装好后在终端运行 claude 登录；或者在左下角「…」里添加自己的 API" },
       { id: "ffmpeg", label: "ffmpeg", need: "制作、模板", ok: !!(cfg.ffmpeg && cfg.ffprobe), detail: cfg.ffmpeg, cmd: install("winget install Gyan.FFmpeg", "brew install ffmpeg", "sudo apt install ffmpeg"), hint: "装完要重开终端再启动工作台" },
       { id: "whisper", label: "whisper.cpp（听写）", need: "制作", ok: !!cfg.whisper, detail: cfg.whisper, edit: "whisper", cmd: install("", "brew install whisper-cpp", ""), url: "https://github.com/ggml-org/whisper.cpp/releases", hint: install("下载 Release 里的 whisper-bin-x64.zip 解压，把 whisper-cli.exe 的路径填到这里", "", "按仓库说明编译，把 whisper-cli 的路径填到这里") },

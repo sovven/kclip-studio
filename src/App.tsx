@@ -755,6 +755,7 @@ function DetailSheet() {
                   <span>{v.channel}</span>
                   {!!v.views && <span>{fmtViews(v.views)} 次观看</span>}
                   {v.duration != null && <span>{fmtDur(v.duration)}</span>}
+                  {v.metadataUnavailable && <span className="text-[var(--warning)]">暂时无法识别视频信息，可按链接加入制作</span>}
                   {v.meta?.speech === "none" && <span className="text-[var(--warning)]">没识别到台词，可能做不出字幕</span>}
                 </SheetDescription>
               </SheetHeader>
@@ -859,7 +860,21 @@ function DraftRow({ d }: { d: Draft }) {
 }
 
 function Pipeline({ j }: { j: Job }) {
-  const { retry, cancelJob, deleteJob } = useStudio();
+  const { retry, cancelJob, deleteJob, pollJobs } = useStudio();
+  const [importing, setImporting] = useState(false);
+  const importOriginal = async (file: File | undefined) => {
+    if (!file || importing) return;
+    if (!file.name.toLowerCase().endsWith(".mp4") || file.size > 512 * 1024 * 1024) return toast.error("请选择不超过 512 MB 的 MP4 文件");
+    setImporting(true);
+    try {
+      const r = await fetch(`/api/jobs/import?id=${encodeURIComponent(j.id)}`, { method: "POST", headers: { "Content-Type":"video/mp4" }, body:file });
+      const result = await r.json();
+      if (!r.ok) throw new Error(result.error || "导入失败");
+      toast.success("原片导入成功，自动继续制作");
+      await pollJobs();
+    } catch (e) { toast.error((e as Error).message); }
+    finally { setImporting(false); }
+  };
   const stage = j.status === "done" ? STAGES.length : Math.max(0, j.stage ?? 0);
   const mins = j.startedAt ? Math.max(1, Math.round(((j.finishedAt || Date.now()) - j.startedAt) / 60000)) : 0;
   const live = j.status === "queued" || j.status === "running";
@@ -884,10 +899,12 @@ function Pipeline({ j }: { j: Job }) {
         })}
       </div>
       {j.status === "running" && <p className="mt-3 truncate text-xs text-muted-foreground">正在：{j.last}</p>}
+      {j.sourceProvider && <p className="mt-1 truncate text-[11px] text-muted-foreground">原片：{j.sourceProvider}</p>}
       {j.status === "failed" && (
         <div className="mt-3 flex items-start gap-2 text-xs">
           {j.error !== "已取消" && <><AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-destructive" /><span className="flex-1 break-all text-destructive">{j.error}</span></>}
-          <div className="ml-auto flex shrink-0 gap-1.5">
+          <div className="ml-auto flex shrink-0 flex-wrap justify-end gap-1.5">
+            {stage === 0 && j.error !== "已取消" && <label className="inline-flex cursor-pointer items-center rounded-full bg-secondary px-3 py-1 text-xs" title="导入你有权使用的完整视频，保留原配置并自动续跑">{importing ? "正在验证…" : "导入原片"}<input type="file" accept="video/mp4,.mp4" className="sr-only" disabled={importing} onChange={e => { const file=e.target.files?.[0]; e.target.value=""; void importOriginal(file); }} /></label>}
             <Button size="xs" variant="secondary" className="rounded-full" onClick={() => retry(j.id)}><RotateCw /> 重试</Button>
             <Button size="xs" variant="ghost" className="rounded-full text-muted-foreground" onClick={() => deleteJob(j.id)}><Trash2 /> 删除</Button>
           </div>

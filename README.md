@@ -20,6 +20,7 @@ git clone https://github.com/sovven/kclip-studio.git
 cd kclip-studio
 npm install
 npm run setup    # 下载出片模板、装它的依赖，并列出还缺什么
+npm run setup:ytdlp # 可选：在项目 vendor/ 内安装完整官方 yt-dlp（需 Python）
 npm start        # 构建页面并启动 → http://localhost:5291
 ```
 
@@ -31,6 +32,8 @@ npm start        # 构建页面并启动 → http://localhost:5291
 | AI 精选 | 上一行 + Claude Code CLI 或 Codex CLI（登录账号，或在左下角「…」里添加自己的 API 地址和 Key） |
 | 制作双语字幕视频 | 以上 + ffmpeg、whisper.cpp 和一个 ggml 模型、出片模板 xhs-bilingual-clip、Noto Sans KR/SC 字体 |
 | 模板（韩语快问快答） | AI + ffmpeg |
+
+YouTube 链接会统一成普通 `watch?v=` 形式；403/429 会给出相应提示，不反复自动重试，也不需要上传账号 Cookie。使用 `npm run setup:ytdlp` 可更新官方工具及 EJS 依赖。若网站仍拒绝访问，只使用你有权使用的素材。
 
 说明：
 
@@ -46,3 +49,28 @@ npm start        # 构建页面并启动 → http://localhost:5291
 - 成片做好后：小问题在「修改意见」框里写（勾选只作参考，以文字为准）；大改点「修改意见」右上角的「AI 对话修改」，对话面板从右边展开，像聊天一样说，AI 先说理解和打算，你点「同意」才动手；关掉成片后对话停靠在页面右侧，修改结果也会发回对话里。文案可以直接点铅笔改，或用「AI 检查」挑错。
 
 前端：Vite + React + shadcn/ui（radix-nova）+ Lucide + Motion + react-resizable-panels + dnd-kit + Zustand。
+
+### 公开视频下载：优先官方工具，可选授权备用渠道
+
+普通视频、Shorts 和短链接会统一成 watch URL。优先使用本机最新的官方 yt-dlp（`npm run setup:ytdlp`，含 EJS），不把浏览器登录信息交给第三方。视频源的 HTTP 403/429、网络状态或平台变化都可能导致下载失败；不能保证任何渠道永久可用。遇到明确的登录、私有、DRM 或验证限制会停止。
+
+如果已经获得 Cobalt 实例运营者的 API 使用许可、或者有自托管 Cobalt，可以在**启动服务前**按顺序配置最多五个备用端点。未设置时，不访问任何第三方下载 API。Linux/macOS 示例（地址仅示意，不是现成服务）：
+
+```bash
+export KCLIP_MEDIA_PROVIDERS='[{"type":"cobalt","label":"自托管 A","url":"http://127.0.0.1:9000/","authorized":true},{"type":"cobalt","label":"已授权 B","url":"https://my-approved-server.example/","authorized":true,"apiKeyEnv":"KCLIP_PROVIDER_B_KEY"}]'
+# 如果已授权实例需要 API Key，从本机安全环境变量 KCLIP_PROVIDER_B_KEY 注入；不要放进仓库或发给别人。
+npm start
+```
+
+PowerShell 可将同一段 JSON 赋值给 `$env:KCLIP_MEDIA_PROVIDERS`。已授权备用实例需支持官方 Cobalt API 的同源 tunnel 模式（MP4、含视频和声音），不支持跨源返回地址、登录代理、验证码或 URL 重定向。只向显式配置的实例提交规范化的公开视频链接，不发送用户账号 cookie。每个渠道最多尝试一次、设超时、限制 512 MB，并由 ffprobe 验证原片；成功后仍使用原来的封面、颜色、字幕和文案选项继续自动制作。
+
+社区网页正常使用和 API 集成是两回事：未经运营者许可不得把托管 API 加入此自动流程，参见 [Cobalt 官方 API 文档](https://github.com/imputnet/cobalt/blob/main/docs/api.md)。如果所有自动渠道都失败，可在正常浏览器页面中获得自己有权使用的视频，再在失败任务点击「导入原片」选择 MP4；验证后工作台保留任务配置、自动续跑，无须创建新任务。此方式不依赖某个社区下载站。工作台默认只监听 localhost；它具备本机 Agent 执行能力，**不要直接对公网开放**。远程使用请通过经授权的本机设备或受控私有连接，不应把工作台公开部署。
+
+普通网页备用渠道记录（仅供人工/获授权的浏览器协助，**不是内置 API，也不保证未来可用**）：
+
+- [cobalt.canine.tools](https://cobalt.canine.tools/)：2026-12-30 通过正常网页操作成功保存此次测试用的 1080p 原片。
+- [cobalt.cloudwaddie.com](https://cobalt.cloudwaddie.com/)：2026-12-30 通过正常网页成功下载同一 1080p MP4；ffprobe 验证画面、声音和时长，且 SHA-256 与第一渠道完全相同。
+- [cobalt.meowing.de](https://cobalt.meowing.de/)：2026-12-30 [cobalt.directory](https://cobalt.directory/) 检查显示支持 YouTube/Shorts；本次云浏览器访问返回 403，未取得原片，不作为已验证成功渠道。
+- [cobalt.3kh0.net](https://cobalt.3kh0.net/)：同一目录中的备选；本次网页可打开，但等待站点的人机验证，未验证实际视频下载。
+
+网页如果要求登录或出现 CAPTCHA，应按网站正常流程处理；不要让下载器收集用户浏览器 Cookie 或绕过验证。

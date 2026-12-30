@@ -6,6 +6,8 @@
   "scripts": {
     "start": "vite build && node server.mjs",
     "setup": "node scripts/setup.mjs",
+    "setup:ytdlp": "node scripts/setup-ytdlp.mjs",
+    "test:media": "node --test scripts/media-source.test.mjs scripts/download-fallback.test.mjs",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",

@@ -1,21 +1,29 @@
 // KCLIP Studio 后端：发现韩国短视频 → AI 推荐 → 排队制作（调用本机 Claude Code 或 Codex + xhs-bilingual-clip skill）
 // 运行：node server.mjs   （端口 5291；前端 dev 在 5290，build 后由本服务直接托管 dist/）
 import { spawn, execFile } from "node:child_process";
-import { createReadStream, readdirSync, rmSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync, appendFileSync, copyFileSync } from "node:fs";
+import { createReadStream, createWriteStream, readdirSync, rmSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync, appendFileSync, copyFileSync } from "node:fs";
 import http from "node:http";
 import { pipeline } from "node:stream";
+import { pipeline as pipelineAsync } from "node:stream/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { createTplApi } from "./tpl.mjs";
 import { createPackApi } from "./pack.mjs";
 import { createConfig, toolLines } from "./config.mjs";
 import { createJobDir } from "./jobdir.mjs";
+import { normalizeVideoUrl, downloaderError, runYoutubeMetadata, missingJsRuntimeFlag } from "./media-source.mjs";
+import { MAX_VIDEO_BYTES, byteLimiter, canTryAlternate, isYoutubeVideo, readProviders, recoverSource, validateVideo } from "./download-fallback.mjs";
 
 const PORT = Number(process.env.PORT) || 5291;
 // 只监听本机：这个服务能让 Agent 在电脑上跑命令，不能暴露给局域网。确实要给别的设备用，自己设 HOST=0.0.0.0
 const HOST = process.env.HOST || "127.0.0.1";
 const ROOT = path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, "$1"));
 const JOBS = path.join(ROOT, "jobs");
+const mediaProviders = readProviders();
+// Keep downloader credentials in this server's closure only, never pass them
+// to the AI/ffmpeg/yt-dlp child processes, or include them in job JSON.
+delete process.env.KCLIP_MEDIA_PROVIDERS;
+for (const provider of mediaProviders) if (provider.keyEnv) delete process.env[provider.keyEnv];
 mkdirSync(JOBS, { recursive: true });
 // 工具路径都从 config 取（自动检测 + 页面「环境」里可改），不写死哪台电脑的位置
 const cfg = createConfig({ ROOT, JOBS });
@@ -69,7 +77,7 @@ const run = (cmd, args, opts = {}) =>
 const ytList = async (src, n) => {
   const url = src.startsWith("http") ? src : src.startsWith("date:") ? `https://www.youtube.com/results?search_query=${encodeURIComponent(src.slice(5))}&sp=CAISBBABGAE%3D` : `ytsearch${n}:${src}`;
   // 注意不要加 youtube:lang=ko：韩文界面的"조회수 1.7만회"yt-dlp 解析不了，播放量会变成 0
-  const out = await run(needYtdlp(), ["--flat-playlist", "-J", "--playlist-items", `1-${n}`, url]);
+  const out = await runYoutubeMetadata(run, needYtdlp(), ["--flat-playlist", "-J", "--playlist-items", `1-${n}`, url]);
   const pl = JSON.parse(out);
   return (pl.entries || []).map((e) => ({
     id: e.id,
@@ -110,7 +118,7 @@ const fetchMeta = (v) =>
     ? Promise.resolve(meta.get(v.id))
     : Date.now() < ytCooldownUntil
     ? Promise.resolve(null)
-    : run(needYtdlp(), ["-J", "--skip-download", "--no-playlist", v.url], { timeout: 60000 })
+    : runYoutubeMetadata(run, needYtdlp(), ["-J", "--skip-download", "--no-playlist", normalizeVideoUrl(v.url)], { timeout: 60000 })
         .then((out) => {
           const j = JSON.parse(out);
           const ac = Object.keys(j.automatic_captions || {});
@@ -301,8 +309,17 @@ async function buildCat(cat) {
 async function resolveLink(url) {
   if (!/^https?:\/\/\S+$/.test(url)) throw new Error("这不像一个视频链接");
   let j;
-  try { j = JSON.parse(await run(needYtdlp(), ["-J", "--skip-download", "--no-playlist", url], { timeout: 60000 })); }
-  catch (e) { throw new Error(/Unsupported URL/i.test(e.message) ? "这个网站的链接还不支持" : `读不到这个视频：${String(e.message).split("\n").find((l) => /ERROR/.test(l)) || "检查一下链接"}`.slice(0, 200)); }
+  url = normalizeVideoUrl(url);
+  try { j = JSON.parse(await runYoutubeMetadata(run, needYtdlp(), ["-J", "--skip-download", "--no-playlist", url], { timeout: 60000 })); }
+  catch (e) {
+    // Metadata is optional for a public YouTube URL: users can make a job
+    // even when yt-dlp cannot read the title. Show unknown fields honestly.
+    if (isYoutubeVideo(url) && canTryAlternate(e)) {
+      const id = new URL(url).searchParams.get("v");
+      return { id, url, title: "YouTube 视频 " + id, channel: "", views: 0, duration: null, thumb: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, platform: "youtube", category: "link", metadataUnavailable: true };
+    }
+    throw new Error(downloaderError(e));
+  }
   const yt = /youtube/i.test(j.extractor_key || "");
   return {
     id: j.id, url: j.webpage_url || url, title: j.title || "", channel: j.channel || j.uploader || "", views: j.view_count || 0, duration: j.duration ?? null,
@@ -681,7 +698,7 @@ function cancelJob(id) {
   const j = jobs.find((x) => x.id === id);
   if (!j) return;
   if (j.status === "queued") jobs.splice(jobs.indexOf(j), 1);
-  else if (j.status === "running") { j.cancelled = true; if (current?.id === id) killTree(current.proc); killTree(helperProcs.get(id)); }
+  else if (j.status === "running") { j.cancelled = true; if (current?.id === id) { current.controller?.abort(); killTree(current.proc); } killTree(helperProcs.get(id)); }
   saveJobs();
 }
 // 删除不是真删：文件夹挪到 jobs/_trash，后悔了还能找回来
@@ -935,25 +952,51 @@ async function pump() {
     if (!rev) {
       const orig = path.join(j.dir, "original.mp4");
       if (!existsSync(orig) && reuseOriginal(j, orig)) { j.last = "复用已下载的原片"; saveJobs(); }
+      // Do not let a partial or non-MP4 result enter the renderer.
+      const probe = (file) => run(cfg.ffprobe, ["-v","error","-protocol_whitelist","file,pipe","-f","mov","-show_format","-show_streams","-of","json",file], { timeout: 20000 }).then(JSON.parse);
+      if (existsSync(orig)) {
+        try { await validateVideo(orig, probe); }
+        catch { throw new Error("原片文件不完整或不符合 MP4 要求，请导入有效原片后继续"); }
+      }
       if (!existsSync(orig)) {
-        j.last = "下载原片"; j.stage = 0; saveJobs();
-        // --js-runtimes 只有较新的 yt-dlp 认识；别人电脑上的旧版报"no such option"时去掉它重试一次
+        j.last = "下载原片（主下载器）"; j.stage = 0; saveJobs();
+        const controller = new AbortController();
+        const staging = path.join(j.dir, `source-download-${randomUUID()}`);
+        mkdirSync(staging);
+        const candidate = path.join(staging, "source.pending.mp4");
         const download = (extra) => new Promise((ok, bad) => {
-          const p = spawn(needYtdlp(), ["-f", "bv*[height>=1080]+ba/bv*+ba/b", "--merge-output-format", "mp4", "-o", "original.mp4", "--no-playlist", ...extra, j.url], { cwd: j.dir, windowsHide: true, env: withTmp(BASE_ENV, j.dir) });
-          current = { id: j.id, proc: p };
+          const p = spawn(needYtdlp(), ["--ignore-config", "--no-progress", "-f", "bv*[height>=1080]+ba/bv*+ba/b", "--merge-output-format", "mp4", "--remux-video", "mp4", "--max-filesize", "512M", "--no-playlist", "--retries", "0", "--fragment-retries", "0", "--socket-timeout", "20", "-o", candidate, ...extra, normalizeVideoUrl(j.url)], { cwd: j.dir, windowsHide: true, env: withTmp(BASE_ENV, j.dir) });
+          current = { id: j.id, proc: p, controller };
           let err = "";
+          const timeout = setTimeout(() => killTree(p), 180000);
+          p.stdout.resume();
           p.stderr.on("data", (d) => { err = (err + d).slice(-4000); });
-          p.on("error", bad);
+          p.on("error", (e) => { clearTimeout(timeout); bad(e); });
           p.on("close", (c) => {
-            if (c === 0 && existsSync(orig)) return ok();
-            const e = new Error(`下载原片失败：${(err.match(/ERROR:.*$/m)?.[0] || err.match(/error:.*$/m)?.[0] || err.trim() || c).toString().replace(/^ERROR:\s*(\[\w+\]\s*)?/i, "").slice(0, 160)}`);
-            e.unknownOption = /no such option/i.test(err);
-            bad(e);
+            clearTimeout(timeout);
+            if (j.cancelled) return bad(new Error("已取消"));
+            if (c === 0 && existsSync(candidate)) return ok();
+            bad(new Error(err || "主下载器未生成原片"));
           });
         });
-        try { await download(["--no-update", "--js-runtimes", "node"]); }
-        catch (e) { if (!e.unknownOption) throw e; await download([]); }
+        let primaryError;
+        try {
+          try { await download(["--no-update", "--js-runtimes", "node"]); }
+          catch (e) { if (!missingJsRuntimeFlag(e)) throw e; await download([]); }
+          await validateVideo(candidate, probe);
+          renameSync(candidate, orig);
+          j.sourceProvider = "yt-dlp";
+        } catch (e) { primaryError = e; }
+        finally { rmSync(staging, { recursive: true, force: true }); }
+        if (primaryError) {
+          if (j.cancelled || controller.signal.aborted) throw new Error("已取消");
+          if (!mediaProviders.length || !canTryAlternate(primaryError)) throw new Error(`下载原片失败：${downloaderError(primaryError)}`);
+          current = { id: j.id, controller };
+          const recovered = await recoverSource({ url:j.url, dest:orig, originalError:primaryError, providers:mediaProviders, signal:controller.signal, probe, onAttempt:(label) => { j.last = `下载原片（${label}）`; saveJobs(); } });
+          j.sourceProvider = recovered.provider;
+        }
       }
+      if (j.cancelled) throw new Error("已取消");
       predownloaded = true;
       prepareJobDir(j.dir);
     } else if (existsSync(path.join(j.dir, "package.json"))) linkModules(j.dir);
@@ -1142,6 +1185,29 @@ http
       if (u.pathname === "/api/setup" && req.method === "GET") return send(res, 200, { platform: cfg.platform, dataDir: JOBS, items: cfg.checks() });
       if (u.pathname === "/api/setup" && req.method === "POST") { const { key, value } = await body(req); cfg.set(key, value); health.at = 0; return send(res, 200, { platform: cfg.platform, dataDir: JOBS, items: cfg.checks() }); }
       if (u.pathname === "/api/resolve") return send(res, 200, await resolveLink(u.searchParams.get("url") || ""));
+      // Import a lawfully obtained original into the existing failed job;
+      // preserve all chosen settings and continue the same queue automatically.
+      if (u.pathname === "/api/jobs/import" && req.method === "POST") {
+        const j = jobs.find(x => x.id === u.searchParams.get("id"));
+        const mime = String(req.headers["content-type"] || "").split(";")[0];
+        if (!j || j.status !== "failed" || (j.stage ?? 0) > 0) return send(res, 409, { error: "只能为下载失败的任务导入原片" });
+        if (mime !== "video/mp4" || Number(req.headers["content-length"]) > MAX_VIDEO_BYTES) return send(res, 400, { error: "请选择不超过 512 MB 的 MP4 文件" });
+        const dir = path.resolve(j.dir);
+        if (!dir.startsWith(path.resolve(JOBS) + path.sep)) throw Error("任务目录无效");
+        const original = path.join(dir, "original.mp4");
+        const temp = path.join(dir, `source-import-${randomUUID()}.mp4`);
+        mkdirSync(dir,{recursive:true});
+        try {
+          await pipelineAsync(req, byteLimiter(), createWriteStream(temp,{flags:"wx"}));
+          await validateVideo(temp, file => run(cfg.ffprobe, ["-v","error","-protocol_whitelist","file,pipe","-f","mov","-show_format","-show_streams","-of","json",file], {timeout:20000}).then(JSON.parse));
+          if (j.status !== "failed" || !jobs.includes(j)) throw Error("任务状态已变化，请重试");
+          renameSync(temp,original);
+          j.sourceProvider = "本地导入"; j.status = "queued"; j.last = "原片已验证，排队继续";
+          j.error = undefined; j.startedAt = undefined; j.finishedAt = undefined;
+          saveJobs(); pump();
+          return send(res, 200, { ok:true });
+        } finally { rmSync(temp,{force:true}); }
+      }
       if (u.pathname === "/api/jobs/cancel" && req.method === "POST") { cancelJob((await body(req)).id); return send(res, 200, { ok: true }); }
       if (u.pathname === "/api/helper") {
         // 只给正在制作的那条用，凭这次制作的一次性 token；别的网页、别的作品都调不动
