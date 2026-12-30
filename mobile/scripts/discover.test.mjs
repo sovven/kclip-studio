@@ -18,7 +18,7 @@ test("prevents fake old data and preserves explicitly labeled references",()=>{
 test("dedupe and channel diversity",()=>{
  const repeated=Array.from({length:12},(_,i)=>v(("repeat"+String(i).padStart(5,"0")).slice(0,11)));
  const items=rankCandidates([...repeated,repeated[0]],"hot",{now});
- assert.equal(items.length,4);assert.equal(new Set(items.map(x=>x.id)).size,4);
+ assert.equal(items.length,1);assert.equal(new Set(items.map(x=>x.id)).size,1);
 });
 test("filter Korean conversational trend headlines",()=>{
  assert.equal(trendTitleOk("BTS 뷔가 라이브에서 짝사랑 고백"),true);
@@ -52,4 +52,20 @@ test("benchmark cases and non-face original briefs are separate",()=>{
  assert.equal(b.sampleCount,149);
  assert.ok(b.cases.some(c=>c.likes===15400&&c.saves===1115&&c.comments===269));
  assert.ok(b.ideas.length>=6&&b.ideas.every(i=>i.script&&i.expressions.length>=2));
+});
+
+test("near-dupes, aliases and same episode diversify instead of repeating",()=>{
+ const a=v("a1111111111",{title:"한 친구의 현실 고민 #shorts",channel:"띱 Deep",storyKey:"deep:1",category:"relationship",editorialVerified:true});
+ const b=v("b1111111111",{title:"한 친구의 현실 고민 #쇼츠",channel:"DEEP",views:300000});
+ const c=v("c1111111111",{title:"썸 타는 친구에게 하는 말",channel:"띱",storyKey:"deep:1"});
+ const d=v("d1111111111",{title:"전과자 카이 대학생 인터뷰",channel:"ootb STUDIO"});
+ const e=v("e1111111111",{title:"유재석 인터뷰 웃긴 순간",channel:"유 퀴즈"});
+ const list=rankCandidates([a,b,c,d,e],"hot",{now});
+ assert.ok(list.length>=3);
+ assert.ok(list.filter(x=>x.title.includes("한 친구의 현실 고민")).length===1);
+ assert.ok(list.some(x=>x.category==="campus"));
+});
+test("China travel needs a public figure, not generic influencer",()=>{
+ assert.equal(assess(v("c2222222222",{title:"상하이 여행 일상 대화",channel:"일반 여행 브이로그"}),now),null);
+ assert.equal(assess(v("c3333333333",{title:"박명수 상하이 여행 웃긴 대화",channel:"할명수"}),now)?.category,"china");
 });

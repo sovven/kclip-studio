@@ -30,7 +30,7 @@ async function detail(v){
   const ac=Object.keys(j.automatic_captions||{}), orig=(ac.find(k=>k.endsWith("-orig"))||"").replace("-orig","");
   const speech=(orig||j.language)?((orig||j.language).startsWith("ko")?"ko":"other"):"unknown";
   const desc=(j.description||"").replace(/\s+/g," ").slice(0,220);
-  return {...v,title:j.title||v.title,channel:j.channel||v.channel,publishedAt:dateStr(j)||v.publishedAt,duration:j.duration??v.duration,views:j.view_count??v.views,height:j.height||v.height,width:j.width||v.width,speech,desc,rights:/creative commons/i.test(j.license||"")?"license-listed":"unknown"};
+  return {...v,title:j.title||v.title,channel:j.channel||v.channel,publishedAt:dateStr(j)||v.publishedAt,duration:j.duration??v.duration,views:j.view_count??v.views,height:j.height||v.height,width:j.width||v.width,speech,desc,rights:/무단 전재|무단 복제|무단 재배포|may not be copied|without permission/i.test(j.description||"")?"prohibited":/creative commons/i.test(j.license||"")?"license-listed":"unknown"};
  }catch(e){if(blocked(e))detailBlocked=true;return v}
 }
 const decode=s=>(s||"").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1").replace(/&nbsp;/g," ").replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&apos;|&#39;|&#039;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim();
@@ -63,22 +63,29 @@ const RSS_CHANNELS=[
  ["UCXEKwWflysXu312NmIP_dlw","너덜트"],
  ["UC-uIpGINZDL-VIHQQzJW8jw","TEO 테오"],
  ["UC920m3pMPH45qztdhppZhwA","유 퀴즈 온 더 튜브"],
+ ["UCRmm8763aqO0CoeLCA2jNSA","ootb STUDIO"],
+ ["UCaxbXRPhdHPXjM-e-F00LVA","띱 Deep"],
+ ["UCQ2O-iftmnlfrBuNsUUTofQ","채널십오야"],
+ ["UCmbGE7Y2ov7pTBuUrkXgtTQ","할명수"],
+ ["UCwx6n_4OcLgzAGdty0RWCoA","워크맨 Workman"],
+ ["UCqq-ovGE01ErlXakPihhKDA","1theK Originals"],
 ];
 async function channelRss([cid,channel]){
  try{
   const xml=await fetchText("https://www.youtube.com/feeds/videos.xml?channel_id="+cid),rows=[];
   for(const m of xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)){
    const x=m[1],id=x.match(/<yt:videoId>([\w-]{11})<\/yt:videoId>/)?.[1],title=decode(x.match(/<title>([\s\S]*?)<\/title>/)?.[1]),publishedAt=decode(x.match(/<published>([\s\S]*?)<\/published>/)?.[1]);
-   if(!id||!publishedAt||!titleOk(title)||BLOCK.test(title)||!/#shorts|쇼츠|숏폼/i.test(title))continue;
+   const desc=decode(x.match(/<media:description>([\s\S]*?)<\/media:description>/)?.[1]);
+   if(!id||!publishedAt||!titleOk(title)||BLOCK.test(title)||!/#shorts|쇼츠|숏폼/i.test(title+" "+desc)||/무단 (?:전재|복제|재배포)|may not be copied|without permission/i.test(desc))continue;
    const views=+(x.match(/<media:statistics[^>]*views=["'](\d+)["']/)?.[1]||0);
-   rows.push({id,url:url(id),title,channel,views,publishedAt,duration:null,thumb:"https://i.ytimg.com/vi/"+id+"/hqdefault.jpg",sourceAt:new Date().toISOString(),metadataSource:"官方频道RSS",rights:"unknown"});
+   rows.push({id,url:url(id),title,channel,views,publishedAt,duration:null,desc:desc.slice(0,220),thumb:"https://i.ytimg.com/vi/"+id+"/hqdefault.jpg",sourceAt:new Date().toISOString(),metadataSource:"官方频道RSS",rights:"unknown"});
   }
   return rows;
  }catch(e){return []}
 }
 
 const rssP=Promise.all(RSS_CHANNELS.map(channelRss));
-const tp=await Promise.allSettled([rssTrends(),rssTrends("인스타그램 릴스 (한국 상황극 OR 인터뷰 OR 유행어 OR 화제 발언) when:7d"),communityTrends()]);
+const tp=await Promise.allSettled([rssTrends(),rssTrends("전과자 카이 OR 유퀴즈 OR 숏박스 OR 띱 OR 할명수 OR 연예인 중국 여행 when:7d"),rssTrends("인스타그램 릴스 (한국 상황극 OR 인터뷰 OR 유행어 OR 화제 발언) when:7d"),communityTrends()]);
 const trendMap=new Map();
 for(const t of [...tp.flatMap(r=>r.status==="fulfilled"?r.value:[]),...(seed.trends||[]),...(prev?.trends||[])]){
  const d=Date.parse(t.publishedAt||t.observedAt||"");if(!Number.isFinite(d)||now-d>14*DAY||d>now+DAY||trendMap.has(t.query))continue;trendMap.set(t.query,t);
@@ -98,7 +105,7 @@ for(let i=0;i<sources.length;i+=4){
 }
 const unique=new Map();for(const v of all){const old=unique.get(v.id);if(!old||v.trendMatched&&!old.trendMatched)unique.set(v.id,v)}
 // 日期/语言未知的列表项仅作内部候选。不能证明最近发布日期，就不进默认推荐。
-const candidates=[...unique.values()].filter(v=>titleOk(v.title)&&!BLOCK.test(v.title)&&!NEWS.test(v.channel)&&assess(v,now,true)).sort((a,b)=>Number(!!b.trendMatched)-Number(!!a.trendMatched)||b.views-a.views);
+const candidates=[...unique.values()].filter(v=>titleOk(v.title)&&!BLOCK.test(v.title)&&(!NEWS.test(v.channel)||/MBN Entertainment/i.test(v.channel))&&assess(v,now,true)).sort((a,b)=>Number(!!b.trendMatched)-Number(!!a.trendMatched)||b.views-a.views);
 const enriched=[];
 for(let i=0;i<Math.min(candidates.length,32);i+=4){
  if(detailBlocked)break;

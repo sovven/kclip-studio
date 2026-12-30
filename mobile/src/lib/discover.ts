@@ -6,7 +6,7 @@ import { BLOCK, CATEGORIES, NEWS, titleOk, rankCandidates, CANDIDATE_VERSION, ty
 import { buzzPrompt, recommendPrompt } from "./prompts";
 import { useSettings } from "./settings";
 
-export type Video = { id: string; url: string; title: string; channel: string; views: number; duration: number | null; thumb: string; topic?: string; speech?: string; desc?: string; category?: string; pick?: Pick; publishedAt?: string; score?: number; zhTitle?: string; editorialReason?: string; editorialVerified?: boolean; referenceOnly?: boolean; trendMatched?: boolean; resurfacedAt?:string; resurfacedEvidence?:string; benchmarkFit?:number; metricSource?: string; sourceAt?: string; rights?: string; height?: number; width?: number };
+export type Video = { id: string; url: string; title: string; channel: string; views: number; duration: number | null; thumb: string; topic?: string; speech?: string; desc?: string; category?: string; pick?: Pick; publishedAt?: string; score?: number; zhTitle?: string; editorialReason?: string; editorialVerified?: boolean; referenceOnly?: boolean; trendMatched?: boolean; resurfacedAt?:string; resurfacedEvidence?:string; benchmarkFit?:number; storyKey?:string; metricSource?: string; sourceAt?: string; rights?: string; height?: number; width?: number };
 export type Pick = { zh_title: string; summary: string; why: string; tags: string[]; cover_style: string; score: number };
 export type Trend = { title: string; query: string; source: string; url: string; publishedAt?: string; observedAt?: string };
 export type Data = { schema?: number; trends?: Trend[]; liveCount?: number; at: number; artists: { name: string; query: string; songs: string[] }[]; buzz: string[]; categories: { id: string; items: Video[] }[] };
@@ -20,7 +20,7 @@ type S = {
   liveCache: Record<string, { at: number; items: Video[] }>;
   set: (p: Partial<S>) => void;
 };
-export const useDiscover = create<S>()(persist((set) => ({ custom: [], removed: [], hidden: [], picks: null, topics: null, liveCache: {}, set: (p) => set(p) }), { name: "kclip-discover", version: 3, migrate: (old: any) => ({ ...old, liveCache: {}, picks: null, topics: null }) }));
+export const useDiscover = create<S>()(persist((set) => ({ custom: [], removed: [], hidden: [], picks: null, topics: null, liveCache: {}, set: (p) => set(p) }), { name: "kclip-discover", version: 4, migrate: (old: any) => ({ ...old, liveCache: {}, picks: null, topics: null }) }));
 
 export const allCategories = () => { const s = useDiscover.getState(); return [...CATEGORIES.filter((c) => !s.removed.includes(c.id)), ...s.custom]; };
 

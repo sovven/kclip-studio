@@ -185,6 +185,86 @@
       "instagram": "https://www.instagram.com/teo.universe/",
       "youtube": "https://www.youtube.com/channel/UC-uIpGINZDL-VIHQQzJW8jw/shorts",
       "evidence": "https://www.youtube.com/channel/UC-uIpGINZDL-VIHQQzJW8jw"
+    },
+    {
+      "name": "띱 Deep",
+      "type": "生活／恋爱共鸣喜剧",
+      "youtube": "https://www.youtube.com/channel/UCaxbXRPhdHPXjM-e-F00LVA/shorts",
+      "evidence": "https://www.youtube.com/channel/UCaxbXRPhdHPXjM-e-F00LVA"
+    },
+    {
+      "name": "ootb STUDIO · 전과자",
+      "type": "KAI 校园综艺、专业体验",
+      "youtube": "https://www.youtube.com/channel/UCRmm8763aqO0CoeLCA2jNSA/shorts",
+      "evidence": "https://www.youtube.com/channel/UCRmm8763aqO0CoeLCA2jNSA"
+    },
+    {
+      "name": "숏박스 Shortbox",
+      "type": "生活反差、朋友互动",
+      "youtube": "https://www.youtube.com/channel/UC1B6SalAoiJD7eHfMUA9QrA/shorts",
+      "evidence": "https://www.youtube.com/channel/UC1B6SalAoiJD7eHfMUA9QrA"
+    },
+    {
+      "name": "유 퀴즈 온 더 튜브",
+      "type": "明星真话、访谈切片",
+      "youtube": "https://www.youtube.com/channel/UC920m3pMPH45qztdhppZhwA/shorts",
+      "evidence": "https://www.youtube.com/channel/UC920m3pMPH45qztdhppZhwA"
+    },
+    {
+      "name": "채널십오야",
+      "type": "艺人综艺、真实旅行",
+      "youtube": "https://www.youtube.com/channel/UCQ2O-iftmnlfrBuNsUUTofQ/shorts",
+      "evidence": "https://www.youtube.com/channel/UCQ2O-iftmnlfrBuNsUUTofQ"
+    },
+    {
+      "name": "할명수",
+      "type": "朴明秀、生活美食与有趣观察",
+      "youtube": "https://www.youtube.com/channel/UCmbGE7Y2ov7pTBuUrkXgtTQ/shorts",
+      "evidence": "https://www.youtube.com/channel/UCmbGE7Y2ov7pTBuUrkXgtTQ"
+    },
+    {
+      "name": "워크맨 Workman",
+      "type": "职场、工作体验",
+      "youtube": "https://www.youtube.com/channel/UCwx6n_4OcLgzAGdty0RWCoA/shorts",
+      "evidence": "https://www.youtube.com/channel/UCwx6n_4OcLgzAGdty0RWCoA"
+    },
+    {
+      "name": "1theK Originals",
+      "type": "偶像访谈（过滤纯音乐）",
+      "youtube": "https://www.youtube.com/channel/UCqq-ovGE01ErlXakPihhKDA/shorts",
+      "evidence": "https://www.youtube.com/channel/UCqq-ovGE01ErlXakPihhKDA"
+    }
+  ],
+  "travel": [
+    {
+      "title": "DAY6 Young K 在上海体验王红",
+      "detail": "9月24日 · 官方 Vlog · 约20万播放；长片线索，授权后再选对话",
+      "url": "https://www.youtube.com/watch?v=0qJhdPUM9H0"
+    },
+    {
+      "title": "全炫茂、李准、林秀香在福州挑战网红妆",
+      "detail": "11月29日节目 · 文化差异、艺人搞笑反差；报道只作找片线索",
+      "url": "https://www.spotvnews.co.kr/news/articleView.html?idxno=1022701"
+    },
+    {
+      "title": "《현무로드》全炫茂、李准游福州",
+      "detail": "11月29日 · 韩国综艺在华旅行；节目片段官方入口，仅参考",
+      "url": "https://m.mbn.co.kr/tv/1039/6724/1434364"
+    },
+    {
+      "title": "朴明秀历次上海旅行短片",
+      "detail": "官方频道 Shorts；关注有对话的文化反差，不把旧片冒充热点",
+      "url": "https://www.youtube.com/channel/UCmbGE7Y2ov7pTBuUrkXgtTQ/shorts"
+    },
+    {
+      "title": "《독박투어》韩国喜剧艺人游上海",
+      "detail": "8月29日 · 金俊浩、张东民、柳世允等；公开节目报道线索",
+      "url": "https://www.cbci.co.kr/news/articleViewAmp.html?idxno=601536"
+    },
+    {
+      "title": "朴明秀成为上海 MZ 的挑战",
+      "detail": "2月6日 · 约160万播放；旧节目参考，不当近期热点",
+      "url": "https://www.youtube.com/watch?v=HMRu6jPF5ds"
     }
   ]
 }
