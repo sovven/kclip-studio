@@ -1,13 +1,21 @@
 {
-  "schema": 2,
-  "at": 1798639200000,
+  "schema": 3,
+  "at": 1798640580000,
   "artists": [],
   "buzz": [
+    "秀智新访谈：现实姐弟与好友反差",
     "BTS V 直播聊高中暗恋",
     "韩国职场人羡慕员工餐厅",
     "最糟糕的安慰是哪一句"
   ],
   "trends": [
+    {
+      "title": "秀智新访谈：现实姐弟与好友反差",
+      "query": "수지 유퀴즈 현실 남매 썰",
+      "source": "You Quiz 官方节目 · 近期韩媒报道",
+      "url": "https://www.youtube.com/watch?v=wO2CS_LA6fc",
+      "publishedAt": "2026-12-23"
+    },
     {
       "title": "BTS V 直播聊高中暗恋",
       "query": "방탄소년단 뷔 짝사랑 고백",
@@ -35,6 +43,110 @@
       "id": "hot",
       "items": [
         {
+          "id": "RFc-BWqzBTI",
+          "title": "찐친 이광수한테 선배님이라며 90도 인사 박는 김우빈 ㅋㅋ #김우빈 #이광수 #청룡영화상 #디오",
+          "channel": "짹짹짹통신（转载）",
+          "views": 2853169,
+          "duration": 21,
+          "publishedAt": "2026-12-09",
+          "category": "idol",
+          "zhTitle": "金宇彬为什么突然向李光洙鞠躬？",
+          "editorialReason": "明星好友反差＋敬语与前后辈文化，近三周高播放；要先核实官方原片及发布权限。",
+          "editorialVerified": true,
+          "metricSource": "https://ranktube.co.kr/video/RFc-BWqzBTI",
+          "sourceAt": "2026-12-30",
+          "speech": "unknown",
+          "rights": "unknown",
+          "url": "https://www.youtube.com/watch?v=RFc-BWqzBTI",
+          "thumb": "https://i.ytimg.com/vi/RFc-BWqzBTI/hqdefault.jpg",
+          "benchmarkFit": 10,
+          "trendMatched": true,
+          "matches": [
+            "idol",
+            "talk"
+          ],
+          "score": 152
+        },
+        {
+          "id": "wO2CS_LA6fc",
+          "title": "[선공개] 국민 첫사랑 수지🌸 혜교와 찐친이 된 사연부터 수지도 못 피한 잔소리(?)와 현실 남매 썰까지🤣 #유퀴즈온더블럭",
+          "channel": "유 퀴즈 온 더 튜브",
+          "views": 990458,
+          "duration": 133,
+          "publishedAt": "2026-12-23",
+          "category": "idol",
+          "zhTitle": "秀智回家也是普通姐姐",
+          "editorialReason": "与金泰亨兄妹高赞类型高度相似，但不是同一片段：本周播出的官方访谈，现实兄妹与友情反差，适合提取有趣段落和称谓词。",
+          "editorialVerified": true,
+          "metricSource": "https://ranktube.co.kr/video/wO2CS_LA6fc",
+          "sourceAt": "2026-12-30",
+          "speech": "unknown",
+          "rights": "unknown",
+          "url": "https://www.youtube.com/watch?v=wO2CS_LA6fc",
+          "thumb": "https://i.ytimg.com/vi/wO2CS_LA6fc/hqdefault.jpg",
+          "benchmarkFit": 10,
+          "trendMatched": true,
+          "matches": [
+            "idol",
+            "life",
+            "relationship",
+            "variety"
+          ],
+          "score": 147
+        },
+        {
+          "id": "rWko-sKjcCM",
+          "url": "https://www.youtube.com/watch?v=rWko-sKjcCM",
+          "title": "구내식당 있는 회사가 부러운 직장인 공감 #shorts",
+          "channel": "사내뷰공업 beautyfool",
+          "views": 623305,
+          "duration": 79,
+          "thumb": "https://i.ytimg.com/vi/rWko-sKjcCM/hqdefault.jpg",
+          "publishedAt": "2026-12-25",
+          "category": "life",
+          "zhTitle": "羡慕有员工食堂的打工人",
+          "editorialReason": "近一周播放量较高；职场情景和生活词汇，适合字幕＋单词卡。",
+          "editorialVerified": true,
+          "metricSource": "https://ranktube.co.kr/video/rWko-sKjcCM",
+          "trendMatched": false,
+          "referenceOnly": false,
+          "sourceAt": "2026-12-30",
+          "speech": "unknown",
+          "rights": "unknown",
+          "benchmarkFit": 6,
+          "matches": [
+            "life",
+            "daily"
+          ],
+          "score": 138
+        },
+        {
+          "id": "e6VoqhPZGko",
+          "url": "https://www.youtube.com/watch?v=e6VoqhPZGko",
+          "title": "이 중에서 가장 최악의 위로는 몇 번? #shorts",
+          "channel": "사내뷰공업 beautyfool",
+          "views": 269000,
+          "duration": 79,
+          "thumb": "https://i.ytimg.com/vi/e6VoqhPZGko/hqdefault.jpg",
+          "publishedAt": "2026-12-28",
+          "category": "relationship",
+          "zhTitle": "这几句安慰哪句最扎心？",
+          "editorialReason": "近日情景喜剧；适合安慰句型、语气对比与评论区投票。",
+          "editorialVerified": true,
+          "metricSource": "https://ranktube.co.kr/video/e6VoqhPZGko",
+          "trendMatched": false,
+          "referenceOnly": false,
+          "sourceAt": "2026-12-30",
+          "speech": "unknown",
+          "rights": "unknown",
+          "benchmarkFit": 6,
+          "matches": [
+            "relationship",
+            "talk"
+          ],
+          "score": 123
+        },
+        {
           "id": "o18YIC6AYyY",
           "url": "https://www.youtube.com/watch?v=o18YIC6AYyY",
           "title": "지인한테 몰래 서비스 주는 알바생 #shorts",
@@ -57,32 +169,7 @@
             "life",
             "daily"
           ],
-          "score": 118
-        },
-        {
-          "id": "rWko-sKjcCM",
-          "url": "https://www.youtube.com/watch?v=rWko-sKjcCM",
-          "title": "구내식당 있는 회사가 부러운 직장인 공감 #shorts",
-          "channel": "사내뷰공업 beautyfool",
-          "views": 623305,
-          "duration": 79,
-          "thumb": "https://i.ytimg.com/vi/rWko-sKjcCM/hqdefault.jpg",
-          "publishedAt": "2026-12-25",
-          "category": "life",
-          "zhTitle": "羡慕有员工食堂的打工人",
-          "editorialReason": "近一周播放量较高；职场情景和生活词汇，适合字幕＋单词卡。",
-          "editorialVerified": true,
-          "metricSource": "https://ranktube.co.kr/video/rWko-sKjcCM",
-          "trendMatched": false,
-          "referenceOnly": false,
-          "sourceAt": "2026-12-30",
-          "speech": "unknown",
-          "rights": "unknown",
-          "matches": [
-            "life",
-            "daily"
-          ],
-          "score": 118
+          "score": 120
         },
         {
           "id": "pM-s4tbdDSE",
@@ -107,7 +194,7 @@
             "life",
             "daily"
           ],
-          "score": 115
+          "score": 117
         },
         {
           "id": "hNEdRX3ruu4",
@@ -130,32 +217,32 @@
             "daily",
             "life"
           ],
-          "score": 115
+          "score": 117
         },
         {
-          "id": "e6VoqhPZGko",
-          "url": "https://www.youtube.com/watch?v=e6VoqhPZGko",
-          "title": "이 중에서 가장 최악의 위로는 몇 번? #shorts",
-          "channel": "사내뷰공업 beautyfool",
-          "views": 269000,
-          "duration": 79,
-          "thumb": "https://i.ytimg.com/vi/e6VoqhPZGko/hqdefault.jpg",
-          "publishedAt": "2026-12-28",
-          "category": "relationship",
-          "zhTitle": "这几句安慰哪句最扎心？",
-          "editorialReason": "近日情景喜剧；适合安慰句型、语气对比与评论区投票。",
+          "id": "7PPaUsltZ3U",
+          "url": "https://www.youtube.com/watch?v=7PPaUsltZ3U",
+          "title": "수상소감 도중 갑자기 말투가 바뀐 여배우",
+          "channel": "꽃다발（转载）",
+          "views": 852699,
+          "duration": 42,
+          "publishedAt": "2026-11-15",
+          "category": "talk",
+          "zhTitle": "女演员获奖感言中突然切换语气",
+          "editorialReason": "典型韩语语气、敬语与口语反差；近三个月高播放，需确认颁奖原片。",
+          "thumb": "https://i.ytimg.com/vi/7PPaUsltZ3U/hqdefault.jpg",
           "editorialVerified": true,
-          "metricSource": "https://ranktube.co.kr/video/e6VoqhPZGko",
-          "trendMatched": false,
-          "referenceOnly": false,
+          "metricSource": "https://ranktube.co.kr/video/7PPaUsltZ3U",
           "sourceAt": "2026-12-30",
           "speech": "unknown",
           "rights": "unknown",
+          "benchmarkFit": 6,
           "matches": [
-            "relationship",
+            "idol",
+            "daily",
             "talk"
           ],
-          "score": 115
+          "score": 111
         },
         {
           "id": "jSXTUHIYiog",
@@ -177,7 +264,32 @@
           "matches": [
             "talk"
           ],
-          "score": 108
+          "score": 109
+        },
+        {
+          "id": "ClpqYlmFdis",
+          "url": "https://www.youtube.com/watch?v=ClpqYlmFdis",
+          "title": "듣다보니 내 얘기임",
+          "channel": "빠더너스 BDNS",
+          "views": 2720000,
+          "duration": 39,
+          "thumb": "https://i.ytimg.com/vi/ClpqYlmFdis/hqdefault.jpg",
+          "publishedAt": "2026-11-30",
+          "category": "life",
+          "zhTitle": "韩国年轻人的现状",
+          "editorialReason": "就业、婚恋压力的反差，有真实口语、生活共鸣；已做过的自动隐藏。",
+          "editorialVerified": true,
+          "metricSource": "https://ranktube.co.kr/video/ClpqYlmFdis",
+          "trendMatched": false,
+          "referenceOnly": false,
+          "sourceAt": "2026-12-30",
+          "speech": "unknown",
+          "rights": "unknown",
+          "benchmarkFit": 6,
+          "matches": [
+            "life"
+          ],
+          "score": 109
         },
         {
           "id": "WxBGqxq8UjU",
@@ -200,7 +312,7 @@
             "daily",
             "life"
           ],
-          "score": 107
+          "score": 109
         },
         {
           "id": "eiJObIOcPVE",
@@ -222,7 +334,7 @@
           "matches": [
             "daily"
           ],
-          "score": 105
+          "score": 107
         },
         {
           "id": "g8kYNn2jGnw",
@@ -244,31 +356,7 @@
           "matches": [
             "life"
           ],
-          "score": 104
-        },
-        {
-          "id": "7PPaUsltZ3U",
-          "url": "https://www.youtube.com/watch?v=7PPaUsltZ3U",
-          "title": "수상소감 도중 갑자기 말투가 바뀐 여배우",
-          "channel": "꽃다발（转载）",
-          "views": 852699,
-          "duration": 42,
-          "publishedAt": "2026-11-15",
-          "category": "talk",
-          "zhTitle": "女演员获奖感言中突然切换语气",
-          "editorialReason": "典型韩语语气、敬语与口语反差；近三个月高播放，需确认颁奖原片。",
-          "thumb": "https://i.ytimg.com/vi/7PPaUsltZ3U/hqdefault.jpg",
-          "editorialVerified": true,
-          "metricSource": "https://ranktube.co.kr/video/7PPaUsltZ3U",
-          "sourceAt": "2026-12-30",
-          "speech": "unknown",
-          "rights": "unknown",
-          "matches": [
-            "idol",
-            "daily",
-            "talk"
-          ],
-          "score": 103
+          "score": 106
         },
         {
           "id": "SJyfu0PKlI4",
@@ -289,34 +377,33 @@
           "sourceAt": "2026-12-30",
           "speech": "unknown",
           "rights": "unknown",
+          "benchmarkFit": 6,
           "matches": [
             "idol"
           ],
-          "score": 102
+          "score": 104
         },
         {
-          "id": "ClpqYlmFdis",
-          "url": "https://www.youtube.com/watch?v=ClpqYlmFdis",
-          "title": "듣다보니 내 얘기임",
-          "channel": "빠더너스 BDNS",
-          "views": 2720000,
-          "duration": 39,
-          "thumb": "https://i.ytimg.com/vi/ClpqYlmFdis/hqdefault.jpg",
-          "publishedAt": "2026-11-30",
+          "id": "opVQcYndRrA",
+          "url": "https://www.youtube.com/watch?v=opVQcYndRrA",
+          "title": "꿈꾸던 어른은 아직 취준생",
+          "channel": "너덜트",
+          "views": 52000,
+          "duration": 62,
+          "thumb": "https://i.ytimg.com/vi/opVQcYndRrA/hqdefault.jpg",
+          "publishedAt": "2026-12-16",
           "category": "life",
-          "zhTitle": "韩国年轻人的现状",
-          "editorialReason": "就业、婚恋压力的反差，有真实口语、生活共鸣；已做过的自动隐藏。",
+          "zhTitle": "梦想中的大人还在找工作",
+          "editorialReason": "应届生与就业共鸣，适合标题＋词卡。",
           "editorialVerified": true,
-          "metricSource": "https://ranktube.co.kr/video/ClpqYlmFdis",
-          "trendMatched": false,
-          "referenceOnly": false,
+          "metricSource": "https://ranktube.co.kr/video/opVQcYndRrA",
           "sourceAt": "2026-12-30",
           "speech": "unknown",
           "rights": "unknown",
           "matches": [
             "life"
           ],
-          "score": 101
+          "score": 102
         },
         {
           "id": "a6EEExggkqI",
@@ -340,7 +427,7 @@
           "matches": [
             "variety"
           ],
-          "score": 97
+          "score": 98
         },
         {
           "id": "Vn6ZB1Lm1IE",
@@ -363,29 +450,7 @@
             "life",
             "talk"
           ],
-          "score": 95
-        },
-        {
-          "id": "P3untVLh0EM",
-          "url": "https://www.youtube.com/watch?v=P3untVLh0EM",
-          "title": "기존쎄 빌런 퇴치법",
-          "channel": "너덜트",
-          "views": 663289,
-          "duration": 117,
-          "thumb": "https://i.ytimg.com/vi/P3untVLh0EM/hqdefault.jpg",
-          "publishedAt": "2026-12-16",
-          "category": "relationship",
-          "zhTitle": "怎么应付气场太强的人",
-          "editorialReason": "人际冲突和网络流行表达；较长，对话段待选。",
-          "editorialVerified": true,
-          "metricSource": "https://ranktube.co.kr/video/P3untVLh0EM",
-          "sourceAt": "2026-12-30",
-          "speech": "unknown",
-          "rights": "unknown",
-          "matches": [
-            "relationship"
-          ],
-          "score": 94
+          "score": 97
         },
         {
           "id": "sGdjs7ak4Ac",
@@ -408,7 +473,29 @@
             "talk",
             "variety"
           ],
-          "score": 94
+          "score": 96
+        },
+        {
+          "id": "P3untVLh0EM",
+          "url": "https://www.youtube.com/watch?v=P3untVLh0EM",
+          "title": "기존쎄 빌런 퇴치법",
+          "channel": "너덜트",
+          "views": 663289,
+          "duration": 117,
+          "thumb": "https://i.ytimg.com/vi/P3untVLh0EM/hqdefault.jpg",
+          "publishedAt": "2026-12-16",
+          "category": "relationship",
+          "zhTitle": "怎么应付气场太强的人",
+          "editorialReason": "人际冲突和网络流行表达；较长，对话段待选。",
+          "editorialVerified": true,
+          "metricSource": "https://ranktube.co.kr/video/P3untVLh0EM",
+          "sourceAt": "2026-12-30",
+          "speech": "unknown",
+          "rights": "unknown",
+          "matches": [
+            "relationship"
+          ],
+          "score": 95
         },
         {
           "id": "RbsBCm13n6A",
@@ -431,7 +518,7 @@
             "talk",
             "variety"
           ],
-          "score": 93
+          "score": 95
         },
         {
           "id": "6647e8gkaRY",
@@ -453,29 +540,7 @@
           "matches": [
             "variety"
           ],
-          "score": 90
-        },
-        {
-          "id": "opVQcYndRrA",
-          "url": "https://www.youtube.com/watch?v=opVQcYndRrA",
-          "title": "꿈꾸던 어른은 아직 취준생",
-          "channel": "너덜트",
-          "views": 52000,
-          "duration": 62,
-          "thumb": "https://i.ytimg.com/vi/opVQcYndRrA/hqdefault.jpg",
-          "publishedAt": "2026-12-16",
-          "category": "life",
-          "zhTitle": "梦想中的大人还在找工作",
-          "editorialReason": "应届生与就业共鸣，适合标题＋词卡。",
-          "editorialVerified": true,
-          "metricSource": "https://ranktube.co.kr/video/opVQcYndRrA",
-          "sourceAt": "2026-12-30",
-          "speech": "unknown",
-          "rights": "unknown",
-          "matches": [
-            "life"
-          ],
-          "score": 88
+          "score": 92
         },
         {
           "id": "r6BKdc_jlxM",
@@ -498,7 +563,7 @@
             "idol",
             "variety"
           ],
-          "score": 82
+          "score": 84
         },
         {
           "id": "3HXTHflkQQA",
@@ -521,13 +586,65 @@
             "idol",
             "variety"
           ],
-          "score": 81
+          "score": 83
         }
       ]
     },
     {
       "id": "idol",
       "items": [
+        {
+          "id": "RFc-BWqzBTI",
+          "title": "찐친 이광수한테 선배님이라며 90도 인사 박는 김우빈 ㅋㅋ #김우빈 #이광수 #청룡영화상 #디오",
+          "channel": "짹짹짹통신（转载）",
+          "views": 2853169,
+          "duration": 21,
+          "publishedAt": "2026-12-09",
+          "category": "idol",
+          "zhTitle": "金宇彬为什么突然向李光洙鞠躬？",
+          "editorialReason": "明星好友反差＋敬语与前后辈文化，近三周高播放；要先核实官方原片及发布权限。",
+          "editorialVerified": true,
+          "metricSource": "https://ranktube.co.kr/video/RFc-BWqzBTI",
+          "sourceAt": "2026-12-30",
+          "speech": "unknown",
+          "rights": "unknown",
+          "url": "https://www.youtube.com/watch?v=RFc-BWqzBTI",
+          "thumb": "https://i.ytimg.com/vi/RFc-BWqzBTI/hqdefault.jpg",
+          "benchmarkFit": 10,
+          "trendMatched": true,
+          "matches": [
+            "idol",
+            "talk"
+          ],
+          "score": 152
+        },
+        {
+          "id": "wO2CS_LA6fc",
+          "title": "[선공개] 국민 첫사랑 수지🌸 혜교와 찐친이 된 사연부터 수지도 못 피한 잔소리(?)와 현실 남매 썰까지🤣 #유퀴즈온더블럭",
+          "channel": "유 퀴즈 온 더 튜브",
+          "views": 990458,
+          "duration": 133,
+          "publishedAt": "2026-12-23",
+          "category": "idol",
+          "zhTitle": "秀智回家也是普通姐姐",
+          "editorialReason": "与金泰亨兄妹高赞类型高度相似，但不是同一片段：本周播出的官方访谈，现实兄妹与友情反差，适合提取有趣段落和称谓词。",
+          "editorialVerified": true,
+          "metricSource": "https://ranktube.co.kr/video/wO2CS_LA6fc",
+          "sourceAt": "2026-12-30",
+          "speech": "unknown",
+          "rights": "unknown",
+          "url": "https://www.youtube.com/watch?v=wO2CS_LA6fc",
+          "thumb": "https://i.ytimg.com/vi/wO2CS_LA6fc/hqdefault.jpg",
+          "benchmarkFit": 10,
+          "trendMatched": true,
+          "matches": [
+            "idol",
+            "life",
+            "relationship",
+            "variety"
+          ],
+          "score": 147
+        },
         {
           "id": "7PPaUsltZ3U",
           "url": "https://www.youtube.com/watch?v=7PPaUsltZ3U",
@@ -545,12 +662,13 @@
           "sourceAt": "2026-12-30",
           "speech": "unknown",
           "rights": "unknown",
+          "benchmarkFit": 6,
           "matches": [
             "idol",
             "daily",
             "talk"
           ],
-          "score": 103
+          "score": 111
         },
         {
           "id": "SJyfu0PKlI4",
@@ -571,10 +689,11 @@
           "sourceAt": "2026-12-30",
           "speech": "unknown",
           "rights": "unknown",
+          "benchmarkFit": 6,
           "matches": [
             "idol"
           ],
-          "score": 102
+          "score": 104
         },
         {
           "id": "r6BKdc_jlxM",
@@ -597,7 +716,7 @@
             "idol",
             "variety"
           ],
-          "score": 82
+          "score": 84
         },
         {
           "id": "3HXTHflkQQA",
@@ -620,37 +739,91 @@
             "idol",
             "variety"
           ],
-          "score": 81
+          "score": 83
         },
         {
-          "id": "EBAf_wsi0G8",
-          "url": "https://www.youtube.com/watch?v=EBAf_wsi0G8",
-          "title": "태어나 보니 오빠가 뷔",
-          "channel": "빠더너스 BDNS",
-          "views": 5330511,
-          "duration": 45,
-          "thumb": "https://i.ytimg.com/vi/EBAf_wsi0G8/hqdefault.jpg",
-          "publishedAt": "2026-03-28",
-          "category": "idol",
-          "zhTitle": "一出生发现哥哥是V",
-          "editorialReason": "用户指出的参考类型；明星＋家庭身份反差＋口语。原视频三月发布，单独列为旧片参考。",
+          "id": "AhQ2XADTVCw",
+          "url": "https://www.youtube.com/watch?v=AhQ2XADTVCw",
+          "title": "팬이 아니라 인생동반자라고 생각하는 김우빈 #살롱드립",
+          "channel": "TEO 테오",
+          "views": 12483,
+          "duration": 60,
+          "thumb": "https://i.ytimg.com/vi/AhQ2XADTVCw/hqdefault.jpg",
+          "publishedAt": "2026-12-03",
+          "category": "talk",
+          "zhTitle": "金宇彬把粉丝看作人生伙伴",
+          "editorialReason": "明星访谈的温暖表达，可做听力和词汇。",
           "editorialVerified": true,
-          "metricSource": "https://ranktube.co.kr/video/EBAf_wsi0G8",
-          "trendMatched": false,
-          "referenceOnly": true,
+          "metricSource": "https://ranktube.co.kr/video/AhQ2XADTVCw",
           "sourceAt": "2026-12-30",
           "speech": "unknown",
           "rights": "unknown",
           "matches": [
-            "idol"
+            "talk",
+            "idol",
+            "life",
+            "variety"
           ],
-          "score": 69
+          "score": 82
         }
       ]
     },
     {
       "id": "life",
       "items": [
+        {
+          "id": "wO2CS_LA6fc",
+          "title": "[선공개] 국민 첫사랑 수지🌸 혜교와 찐친이 된 사연부터 수지도 못 피한 잔소리(?)와 현실 남매 썰까지🤣 #유퀴즈온더블럭",
+          "channel": "유 퀴즈 온 더 튜브",
+          "views": 990458,
+          "duration": 133,
+          "publishedAt": "2026-12-23",
+          "category": "idol",
+          "zhTitle": "秀智回家也是普通姐姐",
+          "editorialReason": "与金泰亨兄妹高赞类型高度相似，但不是同一片段：本周播出的官方访谈，现实兄妹与友情反差，适合提取有趣段落和称谓词。",
+          "editorialVerified": true,
+          "metricSource": "https://ranktube.co.kr/video/wO2CS_LA6fc",
+          "sourceAt": "2026-12-30",
+          "speech": "unknown",
+          "rights": "unknown",
+          "url": "https://www.youtube.com/watch?v=wO2CS_LA6fc",
+          "thumb": "https://i.ytimg.com/vi/wO2CS_LA6fc/hqdefault.jpg",
+          "benchmarkFit": 10,
+          "trendMatched": true,
+          "matches": [
+            "idol",
+            "life",
+            "relationship",
+            "variety"
+          ],
+          "score": 147
+        },
+        {
+          "id": "rWko-sKjcCM",
+          "url": "https://www.youtube.com/watch?v=rWko-sKjcCM",
+          "title": "구내식당 있는 회사가 부러운 직장인 공감 #shorts",
+          "channel": "사내뷰공업 beautyfool",
+          "views": 623305,
+          "duration": 79,
+          "thumb": "https://i.ytimg.com/vi/rWko-sKjcCM/hqdefault.jpg",
+          "publishedAt": "2026-12-25",
+          "category": "life",
+          "zhTitle": "羡慕有员工食堂的打工人",
+          "editorialReason": "近一周播放量较高；职场情景和生活词汇，适合字幕＋单词卡。",
+          "editorialVerified": true,
+          "metricSource": "https://ranktube.co.kr/video/rWko-sKjcCM",
+          "trendMatched": false,
+          "referenceOnly": false,
+          "sourceAt": "2026-12-30",
+          "speech": "unknown",
+          "rights": "unknown",
+          "benchmarkFit": 6,
+          "matches": [
+            "life",
+            "daily"
+          ],
+          "score": 138
+        },
         {
           "id": "o18YIC6AYyY",
           "url": "https://www.youtube.com/watch?v=o18YIC6AYyY",
@@ -674,32 +847,7 @@
             "life",
             "daily"
           ],
-          "score": 118
-        },
-        {
-          "id": "rWko-sKjcCM",
-          "url": "https://www.youtube.com/watch?v=rWko-sKjcCM",
-          "title": "구내식당 있는 회사가 부러운 직장인 공감 #shorts",
-          "channel": "사내뷰공업 beautyfool",
-          "views": 623305,
-          "duration": 79,
-          "thumb": "https://i.ytimg.com/vi/rWko-sKjcCM/hqdefault.jpg",
-          "publishedAt": "2026-12-25",
-          "category": "life",
-          "zhTitle": "羡慕有员工食堂的打工人",
-          "editorialReason": "近一周播放量较高；职场情景和生活词汇，适合字幕＋单词卡。",
-          "editorialVerified": true,
-          "metricSource": "https://ranktube.co.kr/video/rWko-sKjcCM",
-          "trendMatched": false,
-          "referenceOnly": false,
-          "sourceAt": "2026-12-30",
-          "speech": "unknown",
-          "rights": "unknown",
-          "matches": [
-            "life",
-            "daily"
-          ],
-          "score": 118
+          "score": 120
         },
         {
           "id": "pM-s4tbdDSE",
@@ -724,7 +872,7 @@
             "life",
             "daily"
           ],
-          "score": 115
+          "score": 117
         },
         {
           "id": "hNEdRX3ruu4",
@@ -747,7 +895,32 @@
             "daily",
             "life"
           ],
-          "score": 115
+          "score": 117
+        },
+        {
+          "id": "ClpqYlmFdis",
+          "url": "https://www.youtube.com/watch?v=ClpqYlmFdis",
+          "title": "듣다보니 내 얘기임",
+          "channel": "빠더너스 BDNS",
+          "views": 2720000,
+          "duration": 39,
+          "thumb": "https://i.ytimg.com/vi/ClpqYlmFdis/hqdefault.jpg",
+          "publishedAt": "2026-11-30",
+          "category": "life",
+          "zhTitle": "韩国年轻人的现状",
+          "editorialReason": "就业、婚恋压力的反差，有真实口语、生活共鸣；已做过的自动隐藏。",
+          "editorialVerified": true,
+          "metricSource": "https://ranktube.co.kr/video/ClpqYlmFdis",
+          "trendMatched": false,
+          "referenceOnly": false,
+          "sourceAt": "2026-12-30",
+          "speech": "unknown",
+          "rights": "unknown",
+          "benchmarkFit": 6,
+          "matches": [
+            "life"
+          ],
+          "score": 109
         },
         {
           "id": "WxBGqxq8UjU",
@@ -770,7 +943,32 @@
             "daily",
             "life"
           ],
-          "score": 107
+          "score": 109
+        },
+        {
+          "id": "tGHSNwQytE0",
+          "url": "https://www.youtube.com/watch?v=tGHSNwQytE0",
+          "title": "싸가지 없게 말하는 팀장 #shorts",
+          "channel": "사내뷰공업 beautyfool",
+          "views": 718080,
+          "duration": 75,
+          "thumb": "https://i.ytimg.com/vi/tGHSNwQytE0/hqdefault.jpg",
+          "publishedAt": "2026-12-10",
+          "category": "life",
+          "zhTitle": "说话没礼貌的领导",
+          "editorialReason": "职场敬语和语气差异，具有评论共鸣点。",
+          "editorialVerified": true,
+          "metricSource": "https://allsnsrank.com/youtube/video/tGHSNwQytE0",
+          "trendMatched": false,
+          "referenceOnly": false,
+          "sourceAt": "2026-12-30",
+          "speech": "unknown",
+          "rights": "unknown",
+          "benchmarkFit": 6,
+          "matches": [
+            "life"
+          ],
+          "score": 108
         },
         {
           "id": "g8kYNn2jGnw",
@@ -792,55 +990,29 @@
           "matches": [
             "life"
           ],
-          "score": 104
+          "score": 106
         },
         {
-          "id": "ClpqYlmFdis",
-          "url": "https://www.youtube.com/watch?v=ClpqYlmFdis",
-          "title": "듣다보니 내 얘기임",
-          "channel": "빠더너스 BDNS",
-          "views": 2720000,
-          "duration": 39,
-          "thumb": "https://i.ytimg.com/vi/ClpqYlmFdis/hqdefault.jpg",
-          "publishedAt": "2026-11-30",
+          "id": "opVQcYndRrA",
+          "url": "https://www.youtube.com/watch?v=opVQcYndRrA",
+          "title": "꿈꾸던 어른은 아직 취준생",
+          "channel": "너덜트",
+          "views": 52000,
+          "duration": 62,
+          "thumb": "https://i.ytimg.com/vi/opVQcYndRrA/hqdefault.jpg",
+          "publishedAt": "2026-12-16",
           "category": "life",
-          "zhTitle": "韩国年轻人的现状",
-          "editorialReason": "就业、婚恋压力的反差，有真实口语、生活共鸣；已做过的自动隐藏。",
+          "zhTitle": "梦想中的大人还在找工作",
+          "editorialReason": "应届生与就业共鸣，适合标题＋词卡。",
           "editorialVerified": true,
-          "metricSource": "https://ranktube.co.kr/video/ClpqYlmFdis",
-          "trendMatched": false,
-          "referenceOnly": false,
+          "metricSource": "https://ranktube.co.kr/video/opVQcYndRrA",
           "sourceAt": "2026-12-30",
           "speech": "unknown",
           "rights": "unknown",
           "matches": [
             "life"
           ],
-          "score": 101
-        },
-        {
-          "id": "tGHSNwQytE0",
-          "url": "https://www.youtube.com/watch?v=tGHSNwQytE0",
-          "title": "싸가지 없게 말하는 팀장 #shorts",
-          "channel": "사내뷰공업 beautyfool",
-          "views": 718080,
-          "duration": 75,
-          "thumb": "https://i.ytimg.com/vi/tGHSNwQytE0/hqdefault.jpg",
-          "publishedAt": "2026-12-10",
-          "category": "life",
-          "zhTitle": "说话没礼貌的领导",
-          "editorialReason": "职场敬语和语气差异，具有评论共鸣点。",
-          "editorialVerified": true,
-          "metricSource": "https://allsnsrank.com/youtube/video/tGHSNwQytE0",
-          "trendMatched": false,
-          "referenceOnly": false,
-          "sourceAt": "2026-12-30",
-          "speech": "unknown",
-          "rights": "unknown",
-          "matches": [
-            "life"
-          ],
-          "score": 100
+          "score": 102
         },
         {
           "id": "Vn6ZB1Lm1IE",
@@ -863,29 +1035,7 @@
             "life",
             "talk"
           ],
-          "score": 95
-        },
-        {
-          "id": "opVQcYndRrA",
-          "url": "https://www.youtube.com/watch?v=opVQcYndRrA",
-          "title": "꿈꾸던 어른은 아직 취준생",
-          "channel": "너덜트",
-          "views": 52000,
-          "duration": 62,
-          "thumb": "https://i.ytimg.com/vi/opVQcYndRrA/hqdefault.jpg",
-          "publishedAt": "2026-12-16",
-          "category": "life",
-          "zhTitle": "梦想中的大人还在找工作",
-          "editorialReason": "应届生与就业共鸣，适合标题＋词卡。",
-          "editorialVerified": true,
-          "metricSource": "https://ranktube.co.kr/video/opVQcYndRrA",
-          "sourceAt": "2026-12-30",
-          "speech": "unknown",
-          "rights": "unknown",
-          "matches": [
-            "life"
-          ],
-          "score": 88
+          "score": 97
         },
         {
           "id": "AhQ2XADTVCw",
@@ -906,16 +1056,44 @@
           "rights": "unknown",
           "matches": [
             "talk",
+            "idol",
             "life",
             "variety"
           ],
-          "score": 80
+          "score": 82
         }
       ]
     },
     {
       "id": "relationship",
       "items": [
+        {
+          "id": "wO2CS_LA6fc",
+          "title": "[선공개] 국민 첫사랑 수지🌸 혜교와 찐친이 된 사연부터 수지도 못 피한 잔소리(?)와 현실 남매 썰까지🤣 #유퀴즈온더블럭",
+          "channel": "유 퀴즈 온 더 튜브",
+          "views": 990458,
+          "duration": 133,
+          "publishedAt": "2026-12-23",
+          "category": "idol",
+          "zhTitle": "秀智回家也是普通姐姐",
+          "editorialReason": "与金泰亨兄妹高赞类型高度相似，但不是同一片段：本周播出的官方访谈，现实兄妹与友情反差，适合提取有趣段落和称谓词。",
+          "editorialVerified": true,
+          "metricSource": "https://ranktube.co.kr/video/wO2CS_LA6fc",
+          "sourceAt": "2026-12-30",
+          "speech": "unknown",
+          "rights": "unknown",
+          "url": "https://www.youtube.com/watch?v=wO2CS_LA6fc",
+          "thumb": "https://i.ytimg.com/vi/wO2CS_LA6fc/hqdefault.jpg",
+          "benchmarkFit": 10,
+          "trendMatched": true,
+          "matches": [
+            "idol",
+            "life",
+            "relationship",
+            "variety"
+          ],
+          "score": 147
+        },
         {
           "id": "e6VoqhPZGko",
           "url": "https://www.youtube.com/watch?v=e6VoqhPZGko",
@@ -935,11 +1113,12 @@
           "sourceAt": "2026-12-30",
           "speech": "unknown",
           "rights": "unknown",
+          "benchmarkFit": 6,
           "matches": [
             "relationship",
             "talk"
           ],
-          "score": 115
+          "score": 123
         },
         {
           "id": "GWlKqc4FZIw",
@@ -963,7 +1142,7 @@
           "matches": [
             "relationship"
           ],
-          "score": 104
+          "score": 106
         },
         {
           "id": "P3untVLh0EM",
@@ -985,13 +1164,39 @@
           "matches": [
             "relationship"
           ],
-          "score": 94
+          "score": 95
         }
       ]
     },
     {
       "id": "daily",
       "items": [
+        {
+          "id": "rWko-sKjcCM",
+          "url": "https://www.youtube.com/watch?v=rWko-sKjcCM",
+          "title": "구내식당 있는 회사가 부러운 직장인 공감 #shorts",
+          "channel": "사내뷰공업 beautyfool",
+          "views": 623305,
+          "duration": 79,
+          "thumb": "https://i.ytimg.com/vi/rWko-sKjcCM/hqdefault.jpg",
+          "publishedAt": "2026-12-25",
+          "category": "life",
+          "zhTitle": "羡慕有员工食堂的打工人",
+          "editorialReason": "近一周播放量较高；职场情景和生活词汇，适合字幕＋单词卡。",
+          "editorialVerified": true,
+          "metricSource": "https://ranktube.co.kr/video/rWko-sKjcCM",
+          "trendMatched": false,
+          "referenceOnly": false,
+          "sourceAt": "2026-12-30",
+          "speech": "unknown",
+          "rights": "unknown",
+          "benchmarkFit": 6,
+          "matches": [
+            "life",
+            "daily"
+          ],
+          "score": 138
+        },
         {
           "id": "o18YIC6AYyY",
           "url": "https://www.youtube.com/watch?v=o18YIC6AYyY",
@@ -1015,32 +1220,7 @@
             "life",
             "daily"
           ],
-          "score": 118
-        },
-        {
-          "id": "rWko-sKjcCM",
-          "url": "https://www.youtube.com/watch?v=rWko-sKjcCM",
-          "title": "구내식당 있는 회사가 부러운 직장인 공감 #shorts",
-          "channel": "사내뷰공업 beautyfool",
-          "views": 623305,
-          "duration": 79,
-          "thumb": "https://i.ytimg.com/vi/rWko-sKjcCM/hqdefault.jpg",
-          "publishedAt": "2026-12-25",
-          "category": "life",
-          "zhTitle": "羡慕有员工食堂的打工人",
-          "editorialReason": "近一周播放量较高；职场情景和生活词汇，适合字幕＋单词卡。",
-          "editorialVerified": true,
-          "metricSource": "https://ranktube.co.kr/video/rWko-sKjcCM",
-          "trendMatched": false,
-          "referenceOnly": false,
-          "sourceAt": "2026-12-30",
-          "speech": "unknown",
-          "rights": "unknown",
-          "matches": [
-            "life",
-            "daily"
-          ],
-          "score": 118
+          "score": 120
         },
         {
           "id": "pM-s4tbdDSE",
@@ -1065,7 +1245,7 @@
             "life",
             "daily"
           ],
-          "score": 115
+          "score": 117
         },
         {
           "id": "hNEdRX3ruu4",
@@ -1088,7 +1268,32 @@
             "daily",
             "life"
           ],
-          "score": 115
+          "score": 117
+        },
+        {
+          "id": "7PPaUsltZ3U",
+          "url": "https://www.youtube.com/watch?v=7PPaUsltZ3U",
+          "title": "수상소감 도중 갑자기 말투가 바뀐 여배우",
+          "channel": "꽃다발（转载）",
+          "views": 852699,
+          "duration": 42,
+          "publishedAt": "2026-11-15",
+          "category": "talk",
+          "zhTitle": "女演员获奖感言中突然切换语气",
+          "editorialReason": "典型韩语语气、敬语与口语反差；近三个月高播放，需确认颁奖原片。",
+          "thumb": "https://i.ytimg.com/vi/7PPaUsltZ3U/hqdefault.jpg",
+          "editorialVerified": true,
+          "metricSource": "https://ranktube.co.kr/video/7PPaUsltZ3U",
+          "sourceAt": "2026-12-30",
+          "speech": "unknown",
+          "rights": "unknown",
+          "benchmarkFit": 6,
+          "matches": [
+            "idol",
+            "daily",
+            "talk"
+          ],
+          "score": 111
         },
         {
           "id": "WxBGqxq8UjU",
@@ -1111,7 +1316,7 @@
             "daily",
             "life"
           ],
-          "score": 107
+          "score": 109
         },
         {
           "id": "eiJObIOcPVE",
@@ -1133,37 +1338,38 @@
           "matches": [
             "daily"
           ],
-          "score": 105
-        },
-        {
-          "id": "7PPaUsltZ3U",
-          "url": "https://www.youtube.com/watch?v=7PPaUsltZ3U",
-          "title": "수상소감 도중 갑자기 말투가 바뀐 여배우",
-          "channel": "꽃다발（转载）",
-          "views": 852699,
-          "duration": 42,
-          "publishedAt": "2026-11-15",
-          "category": "talk",
-          "zhTitle": "女演员获奖感言中突然切换语气",
-          "editorialReason": "典型韩语语气、敬语与口语反差；近三个月高播放，需确认颁奖原片。",
-          "thumb": "https://i.ytimg.com/vi/7PPaUsltZ3U/hqdefault.jpg",
-          "editorialVerified": true,
-          "metricSource": "https://ranktube.co.kr/video/7PPaUsltZ3U",
-          "sourceAt": "2026-12-30",
-          "speech": "unknown",
-          "rights": "unknown",
-          "matches": [
-            "idol",
-            "daily",
-            "talk"
-          ],
-          "score": 103
+          "score": 107
         }
       ]
     },
     {
       "id": "talk",
       "items": [
+        {
+          "id": "RFc-BWqzBTI",
+          "title": "찐친 이광수한테 선배님이라며 90도 인사 박는 김우빈 ㅋㅋ #김우빈 #이광수 #청룡영화상 #디오",
+          "channel": "짹짹짹통신（转载）",
+          "views": 2853169,
+          "duration": 21,
+          "publishedAt": "2026-12-09",
+          "category": "idol",
+          "zhTitle": "金宇彬为什么突然向李光洙鞠躬？",
+          "editorialReason": "明星好友反差＋敬语与前后辈文化，近三周高播放；要先核实官方原片及发布权限。",
+          "editorialVerified": true,
+          "metricSource": "https://ranktube.co.kr/video/RFc-BWqzBTI",
+          "sourceAt": "2026-12-30",
+          "speech": "unknown",
+          "rights": "unknown",
+          "url": "https://www.youtube.com/watch?v=RFc-BWqzBTI",
+          "thumb": "https://i.ytimg.com/vi/RFc-BWqzBTI/hqdefault.jpg",
+          "benchmarkFit": 10,
+          "trendMatched": true,
+          "matches": [
+            "idol",
+            "talk"
+          ],
+          "score": 152
+        },
         {
           "id": "e6VoqhPZGko",
           "url": "https://www.youtube.com/watch?v=e6VoqhPZGko",
@@ -1183,11 +1389,37 @@
           "sourceAt": "2026-12-30",
           "speech": "unknown",
           "rights": "unknown",
+          "benchmarkFit": 6,
           "matches": [
             "relationship",
             "talk"
           ],
-          "score": 115
+          "score": 123
+        },
+        {
+          "id": "7PPaUsltZ3U",
+          "url": "https://www.youtube.com/watch?v=7PPaUsltZ3U",
+          "title": "수상소감 도중 갑자기 말투가 바뀐 여배우",
+          "channel": "꽃다발（转载）",
+          "views": 852699,
+          "duration": 42,
+          "publishedAt": "2026-11-15",
+          "category": "talk",
+          "zhTitle": "女演员获奖感言中突然切换语气",
+          "editorialReason": "典型韩语语气、敬语与口语反差；近三个月高播放，需确认颁奖原片。",
+          "thumb": "https://i.ytimg.com/vi/7PPaUsltZ3U/hqdefault.jpg",
+          "editorialVerified": true,
+          "metricSource": "https://ranktube.co.kr/video/7PPaUsltZ3U",
+          "sourceAt": "2026-12-30",
+          "speech": "unknown",
+          "rights": "unknown",
+          "benchmarkFit": 6,
+          "matches": [
+            "idol",
+            "daily",
+            "talk"
+          ],
+          "score": 111
         },
         {
           "id": "jSXTUHIYiog",
@@ -1209,31 +1441,7 @@
           "matches": [
             "talk"
           ],
-          "score": 108
-        },
-        {
-          "id": "7PPaUsltZ3U",
-          "url": "https://www.youtube.com/watch?v=7PPaUsltZ3U",
-          "title": "수상소감 도중 갑자기 말투가 바뀐 여배우",
-          "channel": "꽃다발（转载）",
-          "views": 852699,
-          "duration": 42,
-          "publishedAt": "2026-11-15",
-          "category": "talk",
-          "zhTitle": "女演员获奖感言中突然切换语气",
-          "editorialReason": "典型韩语语气、敬语与口语反差；近三个月高播放，需确认颁奖原片。",
-          "thumb": "https://i.ytimg.com/vi/7PPaUsltZ3U/hqdefault.jpg",
-          "editorialVerified": true,
-          "metricSource": "https://ranktube.co.kr/video/7PPaUsltZ3U",
-          "sourceAt": "2026-12-30",
-          "speech": "unknown",
-          "rights": "unknown",
-          "matches": [
-            "idol",
-            "daily",
-            "talk"
-          ],
-          "score": 103
+          "score": 109
         },
         {
           "id": "Vn6ZB1Lm1IE",
@@ -1255,151 +1463,6 @@
           "matches": [
             "life",
             "talk"
-          ],
-          "score": 95
-        },
-        {
-          "id": "sGdjs7ak4Ac",
-          "url": "https://www.youtube.com/watch?v=sGdjs7ak4Ac",
-          "title": "레전드 수상소감",
-          "channel": "멘탈플러그（转载）",
-          "views": 145860,
-          "duration": 39,
-          "publishedAt": "2026-11-13",
-          "category": "talk",
-          "zhTitle": "值得跟读的获奖感言",
-          "editorialReason": "获奖感言主题、短时长；原始节目及转载权待核实。",
-          "thumb": "https://i.ytimg.com/vi/sGdjs7ak4Ac/hqdefault.jpg",
-          "editorialVerified": true,
-          "metricSource": "https://ranktube.co.kr/video/sGdjs7ak4Ac",
-          "sourceAt": "2026-12-30",
-          "speech": "unknown",
-          "rights": "unknown",
-          "matches": [
-            "talk",
-            "variety"
-          ],
-          "score": 94
-        },
-        {
-          "id": "RbsBCm13n6A",
-          "url": "https://www.youtube.com/watch?v=RbsBCm13n6A",
-          "title": "허경환 예능상 수상소감",
-          "channel": "퍼스트펭귄 이선민",
-          "views": 35938,
-          "duration": 44,
-          "publishedAt": "2026-12-01",
-          "category": "talk",
-          "zhTitle": "许景焕的综艺奖获奖感言",
-          "editorialReason": "近期发布的韩语感言候选，适合学习感谢表达。",
-          "thumb": "https://i.ytimg.com/vi/RbsBCm13n6A/hqdefault.jpg",
-          "editorialVerified": true,
-          "metricSource": "https://ranktube.co.kr/video/RbsBCm13n6A",
-          "sourceAt": "2026-12-30",
-          "speech": "unknown",
-          "rights": "unknown",
-          "matches": [
-            "talk",
-            "variety"
-          ],
-          "score": 93
-        },
-        {
-          "id": "AhQ2XADTVCw",
-          "url": "https://www.youtube.com/watch?v=AhQ2XADTVCw",
-          "title": "팬이 아니라 인생동반자라고 생각하는 김우빈 #살롱드립",
-          "channel": "TEO 테오",
-          "views": 12483,
-          "duration": 60,
-          "thumb": "https://i.ytimg.com/vi/AhQ2XADTVCw/hqdefault.jpg",
-          "publishedAt": "2026-12-03",
-          "category": "talk",
-          "zhTitle": "金宇彬把粉丝看作人生伙伴",
-          "editorialReason": "明星访谈的温暖表达，可做听力和词汇。",
-          "editorialVerified": true,
-          "metricSource": "https://ranktube.co.kr/video/AhQ2XADTVCw",
-          "sourceAt": "2026-12-30",
-          "speech": "unknown",
-          "rights": "unknown",
-          "matches": [
-            "talk",
-            "life",
-            "variety"
-          ],
-          "score": 80
-        },
-        {
-          "id": "0GbgTGms3ks",
-          "url": "https://www.youtube.com/watch?v=0GbgTGms3ks",
-          "title": "술 마시면 외국어가 느는 과학적 이유(feat.궤도) #존박이밥사마",
-          "channel": "TEO 테오",
-          "views": 2081,
-          "duration": 52,
-          "thumb": "https://i.ytimg.com/vi/0GbgTGms3ks/hqdefault.jpg",
-          "publishedAt": "2026-12-28",
-          "category": "talk",
-          "zhTitle": "为什么喝了酒感觉外语变好了？",
-          "editorialReason": "语言学习相关访谈题材，近期新发但播放量较低，适合测试选题。",
-          "editorialVerified": true,
-          "metricSource": "https://ranktube.co.kr/video/0GbgTGms3ks",
-          "sourceAt": "2026-12-30",
-          "speech": "unknown",
-          "rights": "unknown",
-          "matches": [
-            "talk"
-          ],
-          "score": 79
-        },
-        {
-          "id": "ds0buGQpnAs",
-          "url": "https://www.youtube.com/watch?v=ds0buGQpnAs",
-          "title": "수상소감 하나로 검색어 1위 했던 진선규님의 역대급 수상소감 🤣 #shorts",
-          "channel": "유니스의 소감노트（转载片段）",
-          "views": 367320,
-          "duration": null,
-          "thumb": "https://i.ytimg.com/vi/ds0buGQpnAs/hqdefault.jpg",
-          "publishedAt": "2026-07-26",
-          "category": "talk",
-          "zhTitle": "让全网笑着流泪的获奖感言",
-          "editorialReason": "获奖感言类型参考；原片较旧，不冒充新发；优先寻找官方颁奖来源。",
-          "editorialVerified": true,
-          "metricSource": "https://www.youtube.com/watch?v=ds0buGQpnAs",
-          "trendMatched": false,
-          "referenceOnly": true,
-          "sourceAt": "2026-12-30",
-          "speech": "unknown",
-          "rights": "unknown",
-          "matches": [
-            "talk"
-          ],
-          "score": 57
-        }
-      ]
-    },
-    {
-      "id": "variety",
-      "items": [
-        {
-          "id": "a6EEExggkqI",
-          "url": "https://www.youtube.com/watch?v=a6EEExggkqI",
-          "title": "옆집 남자?",
-          "channel": "빠더너스 BDNS",
-          "views": 1110000,
-          "duration": 95,
-          "thumb": "https://i.ytimg.com/vi/a6EEExggkqI/hqdefault.jpg",
-          "publishedAt": "2026-12-22",
-          "category": "variety",
-          "zhTitle": "隔壁男人？",
-          "editorialReason": "近期高播放喜剧片段，人物对话和反差候选；看片后确认具体台词。",
-          "editorialVerified": true,
-          "metricSource": "https://ranktube.co.kr/video/a6EEExggkqI",
-          "trendMatched": false,
-          "referenceOnly": false,
-          "sourceAt": "2026-12-30",
-          "speech": "unknown",
-          "rights": "unknown",
-          "matches": [
-            "variety"
           ],
           "score": 97
         },
@@ -1424,7 +1487,7 @@
             "talk",
             "variety"
           ],
-          "score": 94
+          "score": 96
         },
         {
           "id": "RbsBCm13n6A",
@@ -1447,7 +1510,180 @@
             "talk",
             "variety"
           ],
-          "score": 93
+          "score": 95
+        },
+        {
+          "id": "AhQ2XADTVCw",
+          "url": "https://www.youtube.com/watch?v=AhQ2XADTVCw",
+          "title": "팬이 아니라 인생동반자라고 생각하는 김우빈 #살롱드립",
+          "channel": "TEO 테오",
+          "views": 12483,
+          "duration": 60,
+          "thumb": "https://i.ytimg.com/vi/AhQ2XADTVCw/hqdefault.jpg",
+          "publishedAt": "2026-12-03",
+          "category": "talk",
+          "zhTitle": "金宇彬把粉丝看作人生伙伴",
+          "editorialReason": "明星访谈的温暖表达，可做听力和词汇。",
+          "editorialVerified": true,
+          "metricSource": "https://ranktube.co.kr/video/AhQ2XADTVCw",
+          "sourceAt": "2026-12-30",
+          "speech": "unknown",
+          "rights": "unknown",
+          "matches": [
+            "talk",
+            "idol",
+            "life",
+            "variety"
+          ],
+          "score": 82
+        },
+        {
+          "id": "0GbgTGms3ks",
+          "url": "https://www.youtube.com/watch?v=0GbgTGms3ks",
+          "title": "술 마시면 외국어가 느는 과학적 이유(feat.궤도) #존박이밥사마",
+          "channel": "TEO 테오",
+          "views": 2081,
+          "duration": 52,
+          "thumb": "https://i.ytimg.com/vi/0GbgTGms3ks/hqdefault.jpg",
+          "publishedAt": "2026-12-28",
+          "category": "talk",
+          "zhTitle": "为什么喝了酒感觉外语变好了？",
+          "editorialReason": "语言学习相关访谈题材，近期新发但播放量较低，适合测试选题。",
+          "editorialVerified": true,
+          "metricSource": "https://ranktube.co.kr/video/0GbgTGms3ks",
+          "sourceAt": "2026-12-30",
+          "speech": "unknown",
+          "rights": "unknown",
+          "matches": [
+            "talk"
+          ],
+          "score": 81
+        },
+        {
+          "id": "ds0buGQpnAs",
+          "url": "https://www.youtube.com/watch?v=ds0buGQpnAs",
+          "title": "수상소감 하나로 검색어 1위 했던 진선규님의 역대급 수상소감 🤣 #shorts",
+          "channel": "유니스의 소감노트（转载片段）",
+          "views": 367320,
+          "duration": null,
+          "thumb": "https://i.ytimg.com/vi/ds0buGQpnAs/hqdefault.jpg",
+          "publishedAt": "2026-07-26",
+          "category": "talk",
+          "zhTitle": "让全网笑着流泪的获奖感言",
+          "editorialReason": "获奖感言类型参考；原片较旧，不冒充新发；优先寻找官方颁奖来源。",
+          "editorialVerified": true,
+          "metricSource": "https://www.youtube.com/watch?v=ds0buGQpnAs",
+          "trendMatched": false,
+          "referenceOnly": true,
+          "sourceAt": "2026-12-30",
+          "speech": "unknown",
+          "rights": "unknown",
+          "matches": [
+            "talk"
+          ],
+          "score": 49
+        }
+      ]
+    },
+    {
+      "id": "variety",
+      "items": [
+        {
+          "id": "wO2CS_LA6fc",
+          "title": "[선공개] 국민 첫사랑 수지🌸 혜교와 찐친이 된 사연부터 수지도 못 피한 잔소리(?)와 현실 남매 썰까지🤣 #유퀴즈온더블럭",
+          "channel": "유 퀴즈 온 더 튜브",
+          "views": 990458,
+          "duration": 133,
+          "publishedAt": "2026-12-23",
+          "category": "idol",
+          "zhTitle": "秀智回家也是普通姐姐",
+          "editorialReason": "与金泰亨兄妹高赞类型高度相似，但不是同一片段：本周播出的官方访谈，现实兄妹与友情反差，适合提取有趣段落和称谓词。",
+          "editorialVerified": true,
+          "metricSource": "https://ranktube.co.kr/video/wO2CS_LA6fc",
+          "sourceAt": "2026-12-30",
+          "speech": "unknown",
+          "rights": "unknown",
+          "url": "https://www.youtube.com/watch?v=wO2CS_LA6fc",
+          "thumb": "https://i.ytimg.com/vi/wO2CS_LA6fc/hqdefault.jpg",
+          "benchmarkFit": 10,
+          "trendMatched": true,
+          "matches": [
+            "idol",
+            "life",
+            "relationship",
+            "variety"
+          ],
+          "score": 147
+        },
+        {
+          "id": "a6EEExggkqI",
+          "url": "https://www.youtube.com/watch?v=a6EEExggkqI",
+          "title": "옆집 남자?",
+          "channel": "빠더너스 BDNS",
+          "views": 1110000,
+          "duration": 95,
+          "thumb": "https://i.ytimg.com/vi/a6EEExggkqI/hqdefault.jpg",
+          "publishedAt": "2026-12-22",
+          "category": "variety",
+          "zhTitle": "隔壁男人？",
+          "editorialReason": "近期高播放喜剧片段，人物对话和反差候选；看片后确认具体台词。",
+          "editorialVerified": true,
+          "metricSource": "https://ranktube.co.kr/video/a6EEExggkqI",
+          "trendMatched": false,
+          "referenceOnly": false,
+          "sourceAt": "2026-12-30",
+          "speech": "unknown",
+          "rights": "unknown",
+          "matches": [
+            "variety"
+          ],
+          "score": 98
+        },
+        {
+          "id": "sGdjs7ak4Ac",
+          "url": "https://www.youtube.com/watch?v=sGdjs7ak4Ac",
+          "title": "레전드 수상소감",
+          "channel": "멘탈플러그（转载）",
+          "views": 145860,
+          "duration": 39,
+          "publishedAt": "2026-11-13",
+          "category": "talk",
+          "zhTitle": "值得跟读的获奖感言",
+          "editorialReason": "获奖感言主题、短时长；原始节目及转载权待核实。",
+          "thumb": "https://i.ytimg.com/vi/sGdjs7ak4Ac/hqdefault.jpg",
+          "editorialVerified": true,
+          "metricSource": "https://ranktube.co.kr/video/sGdjs7ak4Ac",
+          "sourceAt": "2026-12-30",
+          "speech": "unknown",
+          "rights": "unknown",
+          "matches": [
+            "talk",
+            "variety"
+          ],
+          "score": 96
+        },
+        {
+          "id": "RbsBCm13n6A",
+          "url": "https://www.youtube.com/watch?v=RbsBCm13n6A",
+          "title": "허경환 예능상 수상소감",
+          "channel": "퍼스트펭귄 이선민",
+          "views": 35938,
+          "duration": 44,
+          "publishedAt": "2026-12-01",
+          "category": "talk",
+          "zhTitle": "许景焕的综艺奖获奖感言",
+          "editorialReason": "近期发布的韩语感言候选，适合学习感谢表达。",
+          "thumb": "https://i.ytimg.com/vi/RbsBCm13n6A/hqdefault.jpg",
+          "editorialVerified": true,
+          "metricSource": "https://ranktube.co.kr/video/RbsBCm13n6A",
+          "sourceAt": "2026-12-30",
+          "speech": "unknown",
+          "rights": "unknown",
+          "matches": [
+            "talk",
+            "variety"
+          ],
+          "score": 95
         },
         {
           "id": "6647e8gkaRY",
@@ -1469,7 +1705,7 @@
           "matches": [
             "variety"
           ],
-          "score": 90
+          "score": 92
         },
         {
           "id": "r6BKdc_jlxM",
@@ -1492,7 +1728,7 @@
             "idol",
             "variety"
           ],
-          "score": 82
+          "score": 84
         },
         {
           "id": "3HXTHflkQQA",
@@ -1515,7 +1751,7 @@
             "idol",
             "variety"
           ],
-          "score": 81
+          "score": 83
         },
         {
           "id": "AhQ2XADTVCw",
@@ -1536,10 +1772,11 @@
           "rights": "unknown",
           "matches": [
             "talk",
+            "idol",
             "life",
             "variety"
           ],
-          "score": 80
+          "score": 82
         }
       ]
     },
@@ -1568,14 +1805,19 @@
           "matches": [
             "issue"
           ],
-          "score": 100
+          "score": 102
         }
       ]
+    },
+    {
+      "id": "animation",
+      "items": []
     },
     {
       "id": "drama",
       "items": []
     }
   ],
-  "liveCount": 0
+  "liveCount": 0,
+  "rssCount": 0
 }

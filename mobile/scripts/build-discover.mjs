@@ -35,8 +35,7 @@ async function detail(v){
 }
 const decode=s=>(s||"").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1").replace(/&nbsp;/g," ").replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&apos;|&#39;|&#039;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim();
 async function fetchText(u){const r=await fetch(u,{headers:{"user-agent":"KCLIP discovery metadata/1.2"},signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error("HTTP "+r.status);return r.text()}
-async function rssTrends(){
- const q="연예인 (인터뷰 OR 고백 OR 발언 OR 수상소감 OR 예능 OR 라이브 OR 유행어) when:7d";
+async function rssTrends(q="연예인 (인터뷰 OR 고백 OR 발언 OR 수상소감 OR 예능 OR 라이브 OR 유행어) when:7d"){
  const xml=await fetchText("https://news.google.com/rss/search?q="+encodeURIComponent(q)+"&hl=ko&gl=KR&ceid=KR:ko");
  const rows=[];
  for(const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)){
@@ -56,7 +55,30 @@ async function communityTrends(){
  }
  return rows.slice(0,12);
 }
-const tp=await Promise.allSettled([rssTrends(),communityTrends()]);
+// 官方频道 RSS：公开发布日期的独立元数据来源；不靠登录、下载或绕过验证。
+const RSS_CHANNELS=[
+ ["UC5xLohcPE65Y-U62X6snmRQ","빠더너스 BDNS"],
+ ["UCeS6R89S32mSOxTNoEqrN7g","사내뷰공업 beautyfool"],
+ ["UC1B6SalAoiJD7eHfMUA9QrA","숏박스"],
+ ["UCXEKwWflysXu312NmIP_dlw","너덜트"],
+ ["UC-uIpGINZDL-VIHQQzJW8jw","TEO 테오"],
+ ["UC920m3pMPH45qztdhppZhwA","유 퀴즈 온 더 튜브"],
+];
+async function channelRss([cid,channel]){
+ try{
+  const xml=await fetchText("https://www.youtube.com/feeds/videos.xml?channel_id="+cid),rows=[];
+  for(const m of xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)){
+   const x=m[1],id=x.match(/<yt:videoId>([\w-]{11})<\/yt:videoId>/)?.[1],title=decode(x.match(/<title>([\s\S]*?)<\/title>/)?.[1]),publishedAt=decode(x.match(/<published>([\s\S]*?)<\/published>/)?.[1]);
+   if(!id||!publishedAt||!titleOk(title)||BLOCK.test(title)||!/#shorts|쇼츠|숏폼/i.test(title))continue;
+   const views=+(x.match(/<media:statistics[^>]*views=["'](\d+)["']/)?.[1]||0);
+   rows.push({id,url:url(id),title,channel,views,publishedAt,duration:null,thumb:"https://i.ytimg.com/vi/"+id+"/hqdefault.jpg",sourceAt:new Date().toISOString(),metadataSource:"官方频道RSS",rights:"unknown"});
+  }
+  return rows;
+ }catch(e){return []}
+}
+
+const rssP=Promise.all(RSS_CHANNELS.map(channelRss));
+const tp=await Promise.allSettled([rssTrends(),rssTrends("인스타그램 릴스 (한국 상황극 OR 인터뷰 OR 유행어 OR 화제 발언) when:7d"),communityTrends()]);
 const trendMap=new Map();
 for(const t of [...tp.flatMap(r=>r.status==="fulfilled"?r.value:[]),...(seed.trends||[]),...(prev?.trends||[])]){
  const d=Date.parse(t.publishedAt||t.observedAt||"");if(!Number.isFinite(d)||now-d>14*DAY||d>now+DAY||trendMap.has(t.query))continue;trendMap.set(t.query,t);
@@ -69,7 +91,7 @@ for(const c of CATEGORIES.filter(c=>c.kind!=="hot")){
  for(const q of (c.q||[]).slice(0,3)){const u=queryUrl(q);if(!specs.has(u))specs.set(u,{url:u});}
 }
 for(const t of trends.slice(0,5)){const u=queryUrl(t.query+" shorts");specs.set(u,{url:u,topic:t.title,trendMatched:true});}
-const all=[];const sources=[...specs.values()];
+const all=(await rssP).flat();const rssCount=all.length;const sources=[...specs.values()];
 for(let i=0;i<sources.length;i+=4){
  if(listBlocked)break;
  all.push(...(await Promise.all(sources.slice(i,i+4).map(ytList))).flat());
@@ -87,5 +109,5 @@ const pool=[...enriched,...candidates.filter(v=>!verifiedIds.has(v.id)),...(seed
 // 删除陈旧/重复/音乐/无关候选，而不是把上次失败抓到的垃圾重新填回去。
 const categories=CATEGORIES.map(c=>({id:c.id,items:rankCandidates(pool,c.id,{now,limit:32}).filter(v=>c.id!=="hot"||!v.referenceOnly)}));
 mkdirSync(path.dirname(OUT),{recursive:true});
-writeFileSync(OUT,JSON.stringify({schema:CANDIDATE_VERSION,at:now,artists:[],buzz:trends.map(t=>t.title),trends,categories,liveCount:enriched.filter(v=>v.publishedAt).length}));
+writeFileSync(OUT,JSON.stringify({schema:CANDIDATE_VERSION,at:now,artists:[],buzz:trends.map(t=>t.title),trends,categories,liveCount:enriched.filter(v=>v.publishedAt).length,rssCount}));
 console.log("发现更新：",categories.map(c=>c.id+":"+c.items.length).join(" "), "韩网趋势",trends.length,"本轮新增验证日期",enriched.filter(v=>v.publishedAt).length);

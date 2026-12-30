@@ -18,7 +18,8 @@
       "referenceOnly": false,
       "sourceAt": "2026-12-30",
       "speech": "unknown",
-      "rights": "unknown"
+      "rights": "unknown",
+      "benchmarkFit": 6
     },
     {
       "id": "ClpqYlmFdis",
@@ -38,7 +39,8 @@
       "referenceOnly": false,
       "sourceAt": "2026-12-30",
       "speech": "unknown",
-      "rights": "unknown"
+      "rights": "unknown",
+      "benchmarkFit": 6
     },
     {
       "id": "e6VoqhPZGko",
@@ -58,7 +60,8 @@
       "referenceOnly": false,
       "sourceAt": "2026-12-30",
       "speech": "unknown",
-      "rights": "unknown"
+      "rights": "unknown",
+      "benchmarkFit": 6
     },
     {
       "id": "rWko-sKjcCM",
@@ -78,7 +81,8 @@
       "referenceOnly": false,
       "sourceAt": "2026-12-30",
       "speech": "unknown",
-      "rights": "unknown"
+      "rights": "unknown",
+      "benchmarkFit": 6
     },
     {
       "id": "GWlKqc4FZIw",
@@ -158,7 +162,8 @@
       "referenceOnly": false,
       "sourceAt": "2026-12-30",
       "speech": "unknown",
-      "rights": "unknown"
+      "rights": "unknown",
+      "benchmarkFit": 6
     },
     {
       "id": "RV78abu4VKg",
@@ -196,26 +201,6 @@
       "metricSource": "https://ranktube.co.kr/video/a6EEExggkqI",
       "trendMatched": false,
       "referenceOnly": false,
-      "sourceAt": "2026-12-30",
-      "speech": "unknown",
-      "rights": "unknown"
-    },
-    {
-      "id": "EBAf_wsi0G8",
-      "url": "https://www.youtube.com/watch?v=EBAf_wsi0G8",
-      "title": "태어나 보니 오빠가 뷔",
-      "channel": "빠더너스 BDNS",
-      "views": 5330511,
-      "duration": 45,
-      "thumb": "https://i.ytimg.com/vi/EBAf_wsi0G8/hqdefault.jpg",
-      "publishedAt": "2026-03-28",
-      "category": "idol",
-      "zhTitle": "一出生发现哥哥是V",
-      "editorialReason": "用户指出的参考类型；明星＋家庭身份反差＋口语。原视频三月发布，单独列为旧片参考。",
-      "editorialVerified": true,
-      "metricSource": "https://ranktube.co.kr/video/EBAf_wsi0G8",
-      "trendMatched": false,
-      "referenceOnly": true,
       "sourceAt": "2026-12-30",
       "speech": "unknown",
       "rights": "unknown"
@@ -472,7 +457,8 @@
       "metricSource": "https://ranktube.co.kr/video/7PPaUsltZ3U",
       "sourceAt": "2026-12-30",
       "speech": "unknown",
-      "rights": "unknown"
+      "rights": "unknown",
+      "benchmarkFit": 6
     },
     {
       "id": "jSXTUHIYiog",
@@ -527,9 +513,56 @@
       "sourceAt": "2026-12-30",
       "speech": "unknown",
       "rights": "unknown"
+    },
+    {
+      "id": "wO2CS_LA6fc",
+      "title": "[선공개] 국민 첫사랑 수지🌸 혜교와 찐친이 된 사연부터 수지도 못 피한 잔소리(?)와 현실 남매 썰까지🤣 #유퀴즈온더블럭",
+      "channel": "유 퀴즈 온 더 튜브",
+      "views": 990458,
+      "duration": 133,
+      "publishedAt": "2026-12-23",
+      "category": "idol",
+      "zhTitle": "秀智回家也是普通姐姐",
+      "editorialReason": "与金泰亨兄妹高赞类型高度相似，但不是同一片段：本周播出的官方访谈，现实兄妹与友情反差，适合提取有趣段落和称谓词。",
+      "editorialVerified": true,
+      "metricSource": "https://ranktube.co.kr/video/wO2CS_LA6fc",
+      "sourceAt": "2026-12-30",
+      "speech": "unknown",
+      "rights": "unknown",
+      "url": "https://www.youtube.com/watch?v=wO2CS_LA6fc",
+      "thumb": "https://i.ytimg.com/vi/wO2CS_LA6fc/hqdefault.jpg",
+      "benchmarkFit": 10,
+      "trendMatched": true
+    },
+    {
+      "id": "RFc-BWqzBTI",
+      "title": "찐친 이광수한테 선배님이라며 90도 인사 박는 김우빈 ㅋㅋ #김우빈 #이광수 #청룡영화상 #디오",
+      "channel": "짹짹짹통신（转载）",
+      "views": 2853169,
+      "duration": 21,
+      "publishedAt": "2026-12-09",
+      "category": "idol",
+      "zhTitle": "金宇彬为什么突然向李光洙鞠躬？",
+      "editorialReason": "明星好友反差＋敬语与前后辈文化，近三周高播放；要先核实官方原片及发布权限。",
+      "editorialVerified": true,
+      "metricSource": "https://ranktube.co.kr/video/RFc-BWqzBTI",
+      "sourceAt": "2026-12-30",
+      "speech": "unknown",
+      "rights": "unknown",
+      "url": "https://www.youtube.com/watch?v=RFc-BWqzBTI",
+      "thumb": "https://i.ytimg.com/vi/RFc-BWqzBTI/hqdefault.jpg",
+      "benchmarkFit": 10,
+      "trendMatched": true
     }
   ],
   "trends": [
+    {
+      "title": "秀智新访谈：现实姐弟与好友反差",
+      "query": "수지 유퀴즈 현실 남매 썰",
+      "source": "You Quiz 官方节目 · 近期韩媒报道",
+      "url": "https://www.youtube.com/watch?v=wO2CS_LA6fc",
+      "publishedAt": "2026-12-23"
+    },
     {
       "title": "BTS V 直播聊高中暗恋",
       "query": "방탄소년단 뷔 짝사랑 고백",

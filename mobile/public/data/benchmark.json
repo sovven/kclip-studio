@@ -1,0 +1,190 @@
+{
+  "account": "外研社韩语",
+  "source": "https://www.rednote.com/user/profile/6719aa23000000001d03118e",
+  "observedAt": "2026-12-30",
+  "sampleCount": 149,
+  "followers": "16.8K",
+  "likesAndSaves": "262K",
+  "noteCount": 277,
+  "note": "抽样浏览149篇公开笔记，并深入核对3个高赞视频。点赞为当时公开页面显示的动态数据；未逐篇核对发布日期。置顶内容不等同近期原片。排除本人出镜教词、方言对照等不符合制作范围的形式。 同时查看另一账号64篇，以及韩综双语视频搜索页多个创作者：只吸收适合韩语原声方向的结构，不照搬中文出镜教学或英文内容。",
+  "cases": [
+    {
+      "title": "网红滤镜是否正在重塑容貌焦虑？",
+      "date": "2026-07-27",
+      "likes": 97400,
+      "comments": 684,
+      "duration": 168,
+      "format": "动画画面＋社会心理主题",
+      "why": "视觉叙事＋普适情绪；适合原创动画/AI解释。不确定其是否由AI生成。",
+      "url": "https://www.rednote.com/discovery/item/6a671969000000001c0110a7"
+    },
+    {
+      "title": "当晨间新闻放送结束后",
+      "date": "2026-07-16",
+      "likes": 30100,
+      "comments": 118,
+      "duration": 89,
+      "format": "节目/虚拟演绎＋下班反差",
+      "why": "熟悉场景突然反转，职业共鸣；原笔记标注虚拟演绎，不能当成真实新闻。",
+      "url": "https://www.rednote.com/discovery/item/6a587e05000000001f01e20d"
+    },
+    {
+      "title": "金泰亨聊弟弟妹妹：现实兄妹太真实了",
+      "date": "2026-12-10",
+      "likes": 15400,
+      "saves": 1115,
+      "comments": 269,
+      "duration": 67,
+      "format": "明星原声访谈＋真实亲情",
+      "why": "原片为2023年节目，却在2026年12月再次高赞；旧片翻红必须有近期传播证据。已发布的同款仅对标，不重复荐。",
+      "url": "https://www.rednote.com/discovery/item/6b1a46bb0000000006026978",
+      "original": "https://www.youtube.com/watch?v=VQyHSSshvgY"
+    }
+  ],
+  "signals": [
+    {
+      "theme": "名人反差·亲情关系",
+      "evidence": "金泰亨兄妹 1.54万赞",
+      "principle": "找最近名人采访中的真实反差、家庭细节和关系话题，不找纯颜值饭拍。"
+    },
+    {
+      "theme": "职业反差·校园与就业",
+      "evidence": "晨间新闻 3.01万赞、公务员 3437、文科生 3667、求职 3251",
+      "principle": "场景明确、尴尬或反转、能抽出3个可学表达。"
+    },
+    {
+      "theme": "语言错位·敬语与文化",
+      "evidence": "外国人韩语太好 3421、敬语 be like 2965、照相馆 2043",
+      "principle": "找真实交谈或情景剧中有意义的语言误会，而非老师出镜讲词。"
+    },
+    {
+      "theme": "动画·社会心理与原创解释",
+      "evidence": "滤镜容貌焦虑 9.74万赞、专家分析 2785",
+      "principle": "原创动画、AI辅助视觉解释、虚构角色，围绕可共鸣的日常问题；不克隆真人，不照搬参考画面。"
+    },
+    {
+      "theme": "普通真人讲词",
+      "evidence": "近期东北话对照 8、天津话对照 18、词汇合集 20等",
+      "principle": "不属于用户制作类型，默认排除。"
+    }
+  ],
+  "ideas": [
+    {
+      "title": "同一句「괜찮아요」，为什么有时其实不是没事？",
+      "hook": "嘴上说没关系，语气却完全不一样",
+      "format": "原创二维角色对话动画 · 35–50秒",
+      "script": "同一角色遇见迟到道歉、咖啡洒了、被打断三个场景，通过不同语调、表情展示괜찮아요的不同语用。用原创中文解释语境，不把语调当绝对规则。",
+      "expressions": [
+        "괜찮아요",
+        "신경 쓰지 마세요",
+        "좀 곤란해요"
+      ]
+    },
+    {
+      "title": "韩国职场人刚下班 vs 上班时",
+      "hook": "镜头刚关，人的语气直接变了",
+      "format": "虚拟办公桌＋原创角色 · 40–65秒",
+      "script": "两段虚构场景：会议里的礼貌回复、下班后朋友聊天。对比语体与同一含义，不冒充真实节目或真实员工。",
+      "expressions": [
+        "수고하셨습니다",
+        "퇴근하다",
+        "이따 봐"
+      ]
+    },
+    {
+      "title": "为什么韩国人总说「눈치 좀 봐」？",
+      "hook": "不是让你偷看别人，而是读空气",
+      "format": "图标和场景插画 · 35–55秒",
+      "script": "原创小故事：朋友聚餐时选择时机提意见；给出눈치的不同搭配及情境，避免绝对化文化刻板印象。",
+      "expressions": [
+        "눈치가 빠르다",
+        "눈치를 보다",
+        "눈치가 없다"
+      ]
+    },
+    {
+      "title": "手机里的自己，为什么越看越陌生？",
+      "hook": "相机、滤镜和真实感的反差",
+      "format": "原创插画和动态图形 · 60–90秒",
+      "script": "对比镜子、手机相机和风格化滤镜三种示意，讲解容貌压力作为常见感受，不提供诊断或事实性医学结论。采用新原创角色和画面，不复制对标动画。",
+      "expressions": [
+        "외모",
+        "필터",
+        "자신감"
+      ]
+    },
+    {
+      "title": "敬语用错一点点，关系就变了吗？",
+      "hook": "第一次见面就用반말会发生什么",
+      "format": "校园/咖啡厅原创双角色动画 · 30–50秒",
+      "script": "展示初次见面、熟悉朋友、年长同事三种关系；简短呈现敬语和平语，然后让观众投票选择最合适表达。",
+      "expressions": [
+        "안녕하세요",
+        "처음 뵙겠습니다",
+        "편하게 말해도 돼요?"
+      ]
+    },
+    {
+      "title": "韩国兄妹到底什么时候叫「오빠」？",
+      "hook": "不同说话者与对象，称谓随关系变化",
+      "format": "原创漫画对话＋称谓关系图 · 30–45秒",
+      "script": "用虚构兄妹和兄弟场景讲오빠、형、누나、언니的使用。只借鉴亲情关系的选题模式，角色和台词全新。",
+      "expressions": [
+        "오빠",
+        "형",
+        "누나",
+        "언니"
+      ]
+    },
+    {
+      "title": "文科生找工作：一句话听懂求职焦虑",
+      "hook": "毕业后的现实与期待差多少",
+      "format": "AI辅助原创校园场景＋韩语口语讲解 · 45–65秒",
+      "script": "原创角色面对求职表格、面试现场与朋友鼓励，解释常见求职词，不虚构就业统计。",
+      "expressions": [
+        "취업 준비",
+        "면접",
+        "지원하다"
+      ]
+    }
+  ],
+  "otherAccounts": [
+    {
+      "account": "首尔六点半",
+      "sampleCount": 64,
+      "source": "https://www.rednote.com/user/profile/5cc9616c000000001200f49e",
+      "observedAt": "2026-12-30",
+      "finding": "额外抽样64篇：韩语演讲「寻找我的方法」1166赞，二三十岁年轻人情感访谈140赞；一般天气/城市资讯多数几十赞。英语时间管理置顶8232赞，但不纳入本工作台韩语选片。说明新闻资讯不是主轴，优先真实韩语访谈、成长和生活议题。"
+    }
+  ],
+  "sources": [
+    {
+      "name": "빠더너스 BDNS",
+      "type": "生活和职场反差",
+      "instagram": "https://www.instagram.com/bdnspresents/",
+      "youtube": "https://www.youtube.com/channel/UC5xLohcPE65Y-U62X6snmRQ/shorts",
+      "evidence": "https://www.youtube.com/watch?v=5tdbgFiGF84"
+    },
+    {
+      "name": "사내뷰공업 beautyfool",
+      "type": "校园、职场、日常情景",
+      "instagram": "https://www.instagram.com/beauty_fo.ol/",
+      "youtube": "https://www.youtube.com/channel/UCeS6R89S32mSOxTNoEqrN7g/shorts",
+      "evidence": "https://allsnsrank.com/youtube/video/vAsnqZiLaoo"
+    },
+    {
+      "name": "너덜트 NERDULT",
+      "type": "韩国情景剧和人际冲突",
+      "instagram": "https://www.instagram.com/nerd_ult/",
+      "youtube": "https://www.youtube.com/channel/UCXEKwWflysXu312NmIP_dlw/shorts",
+      "evidence": "https://www.youtube.com/channel/UCXEKwWflysXu312NmIP_dlw"
+    },
+    {
+      "name": "TEO · 살롱드립",
+      "type": "认识度高的演员、爱豆访谈",
+      "instagram": "https://www.instagram.com/teo.universe/",
+      "youtube": "https://www.youtube.com/channel/UC-uIpGINZDL-VIHQQzJW8jw/shorts",
+      "evidence": "https://www.youtube.com/channel/UC-uIpGINZDL-VIHQQzJW8jw"
+    }
+  ]
+}

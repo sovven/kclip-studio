@@ -1,5 +1,5 @@
 export type Category = { id: string; label: string; kind?: "hot"; q?: string[]; ch?: string[]; custom?: boolean };
-export type Candidate = {id:string; title:string; channel?:string; views?:number; duration?:number|null; publishedAt?:string; speech?:string; width?:number; height?:number; topic?:string; desc?:string; editorialVerified?:boolean; editorialReason?:string; category?:string; referenceOnly?:boolean; trendMatched?:boolean};
+export type Candidate = {id:string; title:string; channel?:string; views?:number; duration?:number|null; publishedAt?:string; speech?:string; width?:number; height?:number; topic?:string; desc?:string; editorialVerified?:boolean; editorialReason?:string; category?:string; referenceOnly?:boolean; trendMatched?:boolean; resurfacedAt?:string; resurfacedEvidence?:string; benchmarkFit?:number};
 export type Assessed<T extends Candidate> = T & {category:string; matches:string[]; score:number; editorialReason:string};
 export const CATEGORIES: Category[];
 export const BLOCK: RegExp;

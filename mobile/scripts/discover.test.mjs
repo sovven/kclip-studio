@@ -33,3 +33,23 @@ test("seed contains real URL metadata, near-term categories, no false licenses",
  assert.ok(seed.items.every(x=>x.url==="https://www.youtube.com/watch?v="+x.id&&x.rights==="unknown"));
  assert.ok(CATEGORIES.some(x=>x.id==="talk"));assert.ok(CATEGORIES.some(x=>x.id==="daily"));
 });
+
+test("recent viral example and 3-minute speech allowed, not talking-head lessons",()=>{
+ const long=v("mmmmmmmmmmm",{title:"수지 현실 남매 인터뷰",duration:133,benchmarkFit:9});
+ assert.ok(assess(long,now));
+ assert.equal(assess({...long,duration:181},now),null);
+ assert.equal(assess(v("nnnnnnnnnnn",{title:"한국어 강의 문법 강좌"}),now),null);
+ assert.equal(assess(v("ooooooooooo",{title:"东北话VS韩语 教师讲解",editorialVerified:true}),now),null);
+});
+test("an old original needs fresh, verified resurgence evidence",()=>{
+ const old=v("ppppppppppp",{publishedAt:"2023-09-06",title:"뷔 현실 남매 인터뷰",editorialVerified:true,resurfacedAt:"2026-12-10",resurfacedEvidence:"https://www.rednote.com/discovery/item/example"});
+ assert.ok(assess(old,now));
+ assert.equal(assess({...old,resurfacedEvidence:undefined},now),null);
+ assert.equal(assess({...old,resurfacedAt:"2026-09-01"},now),null);
+});
+test("benchmark cases and non-face original briefs are separate",()=>{
+ const b=JSON.parse(fs.readFileSync(new URL("../public/data/benchmark.json",import.meta.url),"utf8"));
+ assert.equal(b.sampleCount,149);
+ assert.ok(b.cases.some(c=>c.likes===15400&&c.saves===1115&&c.comments===269));
+ assert.ok(b.ideas.length>=6&&b.ideas.every(i=>i.script&&i.expressions.length>=2));
+});
