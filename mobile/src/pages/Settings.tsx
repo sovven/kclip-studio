@@ -174,7 +174,7 @@ export default function Settings() {
         <div className="kv"><div className="grow">外观</div><Seg value={s.theme} onChange={(v) => s.set({ theme: v })} options={[{ id: "system", label: "跟随" }, { id: "light", label: "浅色" }, { id: "dark", label: "深色" }]} /></div>
         <div className="kv"><div className="grow">本机存储<div className="muted">视频、作品都只存在这台手机的浏览器里，清理 Safari 网站数据会被删掉</div></div><span className="sub">{usage}</span></div>
       </div>
-      <div className="muted" style={{ textAlign: "center", margin: "16px 0 8px" }}>KCLIP Studio 手机版 v1.5.0 · {IN_CLAUDE ? "Claude 会员版" : "网页版"}</div>
+      <div className="muted" style={{ textAlign: "center", margin: "16px 0 8px" }}>KCLIP Studio 手机版 v1.6.0 · {IN_CLAUDE ? "Claude 会员版" : "网页版"}</div>
       {edit && <RouteSheet r={edit} onClose={() => setEdit(null)} />}
       {!IN_CLAUDE && <ErrHint />}
     </>

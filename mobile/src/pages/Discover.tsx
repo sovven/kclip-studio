@@ -5,11 +5,13 @@ import { geminiRoute } from "../lib/ai";
 import { unlockAudio } from "../lib/media";
 import { youtubeLink } from "../lib/download";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, RefreshCw, Search, Sparkles, ThumbsDown, ExternalLink, Clapperboard, Trash2, Link2, Flame, SlidersHorizontal, ChevronRight, Instagram, Copy } from "lucide-react";
+import { Plus, RefreshCw, Search, Sparkles, ThumbsDown, ExternalLink, Clapperboard, Trash2, Link2, Flame, SlidersHorizontal, ChevronRight, Instagram, Copy, Play } from "lucide-react";
 import { allCategories, aiPicks, buzzTopics, categoryItems, fmtViews, loadData, resolveLink, search, useDiscover, ytSearchUrl, type Video, type Trend } from "../lib/discover";
 import { useJobs, newJob, enqueue, transcribeMode } from "../lib/jobs";
 import { useNav } from "../lib/nav";
 import { useSettings, audioCreds } from "../lib/settings";
+import { MediaPreview, type PreviewItem } from "../components/MediaPreview";
+import { previewSource } from "../lib/preview";
 import { Empty, Sheet, errToast, toast, useAsync, askConfirm } from "../components/ui";
 
 const PICKS = "__picks";
@@ -37,6 +39,7 @@ export default function Discover() {
   const [hideDone, setHideDone] = useState(true);
   const [adding, setAdding] = useState(false);
   const [more,setMore]=useState(false);
+  const [preview,setPreview]=useState<PreviewItem|null>(null);
   const [offset,setOffset]=useState(0);
   const [shown,setShown]=useState(10);
   const [topics, setTopics] = useState<{ zh: string; ko: string; why: string }[]>([]);
@@ -134,27 +137,28 @@ export default function Discover() {
             <button className="btn primary sm" disabled={!!busy} onClick={() => run("picks", aiPicks)}>{busy === "picks" ? <span className="spin" /> : <Sparkles size={14} />}{st.picks ? "重新挑" : "开始挑"}</button></div>
         </div>
       )}
-      {!results&&cat===REELS&&<ReelsPane data={reels} loading={loading} failed={reelError} q={reelQuery} clear={()=>{setQ("");setReelQuery("")}} hidden={st.hidden} done={hideDone?new Set(jobs.map(j=>j.url).filter(Boolean)):new Set()} onHide={id=>st.set({hidden:[...st.hidden,id]})}/>}
-      {!results && cat===BENCHMARK&&<BenchmarkPane b={benchmark} mode="cases"/>}
-      {!results && cat===AI_IDEAS&&<BenchmarkPane b={benchmark} mode="ideas"/>}
+      {!results&&cat===REELS&&<ReelsPane data={reels} loading={loading} failed={reelError} q={reelQuery} clear={()=>{setQ("");setReelQuery("")}} hidden={st.hidden} done={hideDone?new Set(jobs.map(j=>j.url).filter(Boolean)):new Set()} onHide={id=>st.set({hidden:[...st.hidden,id]})} onPreview={setPreview}/>}
+      {!results && cat===BENCHMARK&&<BenchmarkPane b={benchmark} mode="cases" onPreview={setPreview}/>}
+      {!results && cat===AI_IDEAS&&<BenchmarkPane b={benchmark} mode="ideas" onPreview={setPreview}/>}
       {!results&&!special&&cat!==PICKS&&<div className="discovery-status">
         <span>{info.error?"暂无新候选":info.at?`更新 ${new Date(info.at).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})}`:"近3个月优先"} · {list.length} 条</span>
         {list.length>10&&<button className="btn sm ghost" onClick={changeBatch}><RefreshCw size={13}/>换一批</button>}
       </div>}
-      {!results&&cat==="china"&&!!benchmark?.travel?.length&&<details open className="card"><summary className="small">明星在华旅行 · 原片线索（长视频/仅参考）</summary>{benchmark.travel.map(t=><a className="list-btn" key={t.url} href={t.url} target="_blank" rel="noreferrer"><span className="grow"><b className="small">{t.title}</b><div className="muted">{t.detail}</div></span><ExternalLink size={15}/></a>)}</details>}
+      {!results&&cat==="china"&&!!benchmark?.travel?.length&&<details open className="card"><summary className="small">明星在华旅行 · 原片线索（长视频/仅参考）</summary>{benchmark.travel.map(t=>previewSource(t.url)?<button className="list-btn" key={t.url} onClick={()=>setPreview({url:t.url,title:t.title,description:t.detail})}><span className="grow"><b className="small">{t.title}</b><div className="muted">{t.detail}</div></span><Play size={15}/></button>:<a className="list-btn" key={t.url} href={t.url} target="_blank" rel="noreferrer"><span className="grow"><b className="small">{t.title}</b><div className="muted">{t.detail}</div></span><ExternalLink size={15}/></a>)}</details>}
       {(!special || results) && (loading && !list.length ? <Empty title="正在加载…" /> : list.length === 0 ? (
         <Empty icon={<Clapperboard size={36} />} title={cat === PICKS && !st.picks ? "还没有精选" : "没有符合要求的素材"}>
           {cat === PICKS ? "点上面「开始挑」。没有 AI Key 也会先按规则评分。" : cat==="china"?"暂时没有符合热度与时长要求的明星在华短片。上方保留已核实节目线索。":"系统下次更新再补充，不拿不合格的视频凑数。也可以搜索或贴原片链接。"}
         </Empty>
       ) : (
-        <><div className="vgrid discovery-grid">{page.map((v) => <VCard key={v.id} v={v} quickReady={quickReady} done={doneIds.has(v.id)} onMake={() => make(v,true).catch(errToast)} onHide={() => st.set({ hidden: [...st.hidden, v.id] })} />)}</div>{!results&&activeOffset+shown<list.length&&<button className="btn big" style={{marginTop:12}} onClick={()=>setShown(n=>n+10)}>再看10条</button>}</>
+        <><div className="vgrid discovery-grid">{page.map((v) => <VCard key={v.id} v={v} quickReady={quickReady} done={doneIds.has(v.id)} onPreview={()=>setPreview({url:v.url,title:v.pick?.zh_title||v.zhTitle||v.title,description:v.pick?.why||v.editorialReason,onMake:v.referenceOnly?undefined:()=>make(v,false).catch(errToast)})} onMake={() => make(v,true).catch(errToast)} onHide={() => st.set({ hidden: [...st.hidden, v.id] })} />)}</div>{!results&&activeOffset+shown<list.length&&<button className="btn big" style={{marginTop:12}} onClick={()=>setShown(n=>n+10)}>再看10条</button>}</>
       ))}
+      {preview&&<MediaPreview key={preview.url} item={preview} onClose={()=>setPreview(null)}/>}
       <AddCategory open={adding} onClose={() => setAdding(false)} onAdded={(id) => setCat(id)} />
     </>
   );
 }
 
-function ReelsPane({data,loading,failed,q,clear,hidden,done,onHide}:{data:ReelData|null;loading:boolean;failed:boolean;q:string;clear:()=>void;hidden:string[];done:Set<string|undefined>;onHide:(id:string)=>void}){
+function ReelsPane({data,loading,failed,q,clear,hidden,done,onHide,onPreview}:{data:ReelData|null;loading:boolean;failed:boolean;q:string;clear:()=>void;hidden:string[];done:Set<string|undefined>;onHide:(id:string)=>void;onPreview:(item:PreviewItem)=>void}){
   const list=(data?.items||[]).filter(v=>!hidden.includes("ig:"+v.id)&&!done.has(v.url)&&(!q||[v.title,v.originalTitle,v.account,v.reason].join(" ").toLowerCase().includes(q)));
   if(!data)return <Empty title={failed?"INS 选题暂时读取失败":"正在读取 INS 热门…"}>{failed?"点右上角刷新重试。":""}</Empty>;
   return <>
@@ -163,11 +167,11 @@ function ReelsPane({data,loading,failed,q,clear,hidden,done,onHide}:{data:ReelDa
       <div className="row" style={{gap:8,alignItems:"flex-start"}}><div className="reel-icon" aria-hidden><Instagram size={20}/></div><div className="grow" style={{minWidth:0}}><div className="reel-title">{v.title}</div><div className="muted ellipsis">{v.account} · {v.publishedAt?v.publishedAt.slice(5,10):"发布日期待核"}{v.duration?" · "+Math.round(v.duration)+"秒":""}</div></div><button className="icon-btn" aria-label="不感兴趣" onClick={()=>onHide("ig:"+v.id)}><ThumbsDown size={15}/></button></div>
       <div className="reel-metrics"><b>{v.views?fmtViews(v.views)+"播放":v.likes?fmtViews(v.likes)+"赞":"热度待核"}</b><span className="muted">{v.observedAt.slice(5,10)} 观测 · {v.speech==="reported"?"韩语对白有报道":"待确认对白"}</span></div>
       <div className="small" style={{lineHeight:1.45}}>{v.reason}</div>
-      <div className="btns reel-actions"><a className="btn primary" href={v.url} target="_blank" rel="noreferrer">看原片 ↗</a><button className="btn" onClick={()=>make({title:v.title,url:v.url,channel:v.account,editorialReason:v.reason+"。Instagram 原帖需核对取得授权；仅使用本人上传或有权处理的原片，不保留未经授权的背景音乐。"},false).catch(errToast)}>准备制作</button><button className="icon-btn" aria-label="复制原片链接" onClick={()=>copyText(v.url).then(ok=>toast(ok?"已复制原片链接":"复制失败",ok?"ok":"err"))}><Copy size={16}/></button></div>
+      <div className="btns reel-actions"><button className="btn primary" onClick={()=>onPreview({url:v.url,title:v.title,description:v.reason,onMake:()=>make({title:v.title,url:v.url,channel:v.account,editorialReason:v.reason+"。仅使用有权处理的原片。"},false).catch(errToast)})}><Play size={16}/>预览</button><button className="btn" onClick={()=>make({title:v.title,url:v.url,channel:v.account,editorialReason:v.reason+"。Instagram 原帖需核对取得授权；仅使用本人上传或有权处理的原片，不保留未经授权的背景音乐。"},false).catch(errToast)}>准备制作</button><button className="icon-btn" aria-label="复制原片链接" onClick={()=>copyText(v.url).then(ok=>toast(ok?"已复制原片链接":"复制失败",ok?"ok":"err"))}><Copy size={16}/></button></div>
       <details className="discovery-details"><summary>统计来源</summary><a href={v.evidence} target="_blank" rel="noreferrer">公开统计记录 ↗</a><div>{v.originalTitle}</div><div>第三方历史观测，并非实时全站排行。Instagram 自动下载未接入，制作时需要有权使用的原片。</div></details>
     </article>)}
     {!list.length&&<Empty title="没有匹配的 Reels">试试清除筛选或刷新。</Empty>}
-    {!!data.trends?.length&&<details className="card"><summary className="small">韩网热梗 · 跨平台原创灵感</summary>{data.trends.map(t=><div className="reel-trend" key={t.ko}><b className="small">{t.title}</b><div className="muted">{t.ko} · {t.observedAt.slice(5,10)}</div><div className="small">{t.reason}</div><div className="btns"><a className="btn sm" href={t.source} target="_blank" rel="noreferrer">趋势来源 ↗</a>{t.youtube&&<a className="btn sm" href={t.youtube} target="_blank" rel="noreferrer">YouTube例子{t.youtubeViews?" · "+fmtViews(t.youtubeViews)+"播放":""}</a>}<button className="btn sm" onClick={()=>copyText("请围绕这个韩网新梗创作原创韩语短视频："+t.title+" / "+t.ko+"。"+t.reason+"；韩语旁白、中文讲解、精致竖屏动画，不复制原作画面、音乐或表演。").then(ok=>toast(ok?"已复制原创需求":"复制失败",ok?"ok":"err"))}>原创需求</button></div></div>)}</details>}
+    {!!data.trends?.length&&<details className="card"><summary className="small">韩网热梗 · 跨平台原创灵感</summary>{data.trends.map(t=><div className="reel-trend" key={t.ko}><b className="small">{t.title}</b><div className="muted">{t.ko} · {t.observedAt.slice(5,10)}</div><div className="small">{t.reason}</div><div className="btns"><a className="btn sm" href={t.source} target="_blank" rel="noreferrer">趋势来源 ↗</a>{t.youtube&&<button className="btn sm" onClick={()=>onPreview({url:t.youtube!,title:t.title,description:t.reason})}><Play size={13}/>YouTube例子{t.youtubeViews?" · "+fmtViews(t.youtubeViews)+"播放":""}</button>}<button className="btn sm" onClick={()=>copyText("请围绕这个韩网新梗创作原创韩语短视频："+t.title+" / "+t.ko+"。"+t.reason+"；韩语旁白、中文讲解、精致竖屏动画，不复制原作画面、音乐或表演。").then(ok=>toast(ok?"已复制原创需求":"复制失败",ok?"ok":"err"))}>原创需求</button></div></div>)}</details>}
     <div className="muted" style={{padding:"4px 2px 14px"}}>真实原帖入口与注明日期的第三方统计；并非 Instagram 官方全站排行榜。已授权原片可进入制作。</div>
   </>;
 }
@@ -186,22 +190,23 @@ async function make(v: Partial<Video>, quick=false) {
   nav.open({kind:"new",id:job.id});
   if(quick&&!v.referenceOnly)toast(v.duration==null?"任务已建立，先确认原片长度与内容。":"一键任务已建好。若要免选文件自动跑，需先配置授权下载线路和 AI。");
 }
-function VCard({ v, done, quickReady, onMake, onHide }: { v: Video; done: boolean; quickReady:boolean; onMake: () => void; onHide: () => void }) {
+function VCard({ v, done, quickReady, onMake, onHide, onPreview }: { v: Video; done: boolean; quickReady:boolean; onMake: () => void; onHide: () => void; onPreview:()=>void }) {
   const age=v.publishedAt ? Math.max(0,Math.floor((Date.now()-Date.parse(v.publishedAt))/864e5)) : null;
   return <div className="vcard">
-    <a className="vthumb" href={v.url} target="_blank" rel="noreferrer" aria-label="预览原片">
+    <button type="button" className="vthumb preview-thumb" onClick={onPreview} aria-label={"预览原片："+(v.pick?.zh_title||v.zhTitle||v.title)}>
       <img src={ytThumb(v)} alt="" loading="lazy" decoding="async" style={{width:"100%",height:"100%",objectFit:"cover",position:"absolute",inset:0}}/>
 
 
       <span style={{position:"absolute",top:7,left:7,padding:"3px 7px",borderRadius:8,background:"rgba(0,0,0,.70)",color:"#fff",fontSize:11}}>{v.referenceOnly?"旧片参考":v.resurfacedAt?"近期翻红":age!==null&&age<=7?"本周":age!==null&&age<=90?"近期":age!==null&&age<=150?"高热":"待核"}</span>
-    </a>
+      <span className="preview-play"><Play size={22} fill="currentColor"/></span><span className="preview-label">页内预览</span>
+    </button>
     <div className="vbody">
       <div className="vtitle clamp2">{v.pick?.zh_title||v.zhTitle||v.title}</div>
       <div className="muted ellipsis">{v.channel}{done?" · 做过":""}</div>
       <div className="muted discovery-meta">{v.publishedAt?.slice(5,10)||"日期待核"} · {v.views?fmtViews(v.views)+"播放":"暂无播放量"}{v.duration?" · "+Math.round(v.duration)+"秒":""}</div>
       {(v.pick?.why||v.editorialReason)&&<div className="small discovery-reason clamp2">{v.pick?.why||v.editorialReason}</div>}
       <div className="vacts">
-        {v.referenceOnly?<a className="btn" href={v.url} target="_blank" rel="noreferrer">查看参考</a>:<button className="btn primary" onClick={onMake}>{v.duration==null?"先核片":quickReady?"一键制作":"制作"}</button>}
+        {v.referenceOnly?<button className="btn" onClick={onPreview}>查看参考</button>:<button className="btn primary" onClick={onMake}>{v.duration==null?"先核片":quickReady?"一键制作":"制作"}</button>}
         <button className="btn discovery-hide" onClick={onHide} aria-label="不感兴趣"><ThumbsDown size={14}/></button>
       </div>
       <details className="discovery-details"><summary>详情与出处</summary>
@@ -213,11 +218,11 @@ function VCard({ v, done, quickReady, onMake, onHide }: { v: Video; done: boolea
     </div>
   </div>;
 }
-function BenchmarkPane({b,mode}:{b:Benchmark|null;mode:"cases"|"ideas"}){
+function BenchmarkPane({b,mode,onPreview}:{b:Benchmark|null;mode:"cases"|"ideas";onPreview:(item:PreviewItem)=>void}){
  if(!b)return <Empty title="正在读取选题资料…"/>;
  if(mode==="cases")return <>
   <div className="card"><h3>实测对标：{b.account}</h3><div className="sub">{b.observedAt} · 浏览 {b.sampleCount} 篇笔记；深度核对 {b.cases.length} 个视频</div><div className="muted" style={{marginTop:6}}>{b.note}</div><a className="btn sm" style={{marginTop:8}} href={b.source} target="_blank" rel="noreferrer">打开账号 ↗</a></div>
-  {b.cases.map(c=><div className="card" key={c.title}><h3>{c.title}</h3><div className="sub">{c.date} · {Math.round(c.duration)}秒 · {c.format}</div><div className="row" style={{gap:8,margin:"8px 0"}}><span className="badge">赞 {fmtViews(c.likes)}</span>{c.saves!=null&&<span className="badge">收藏 {c.saves}</span>}<span className="badge">评论 {c.comments}</span></div><div className="small">{c.why}</div><div className="btns" style={{marginTop:10}}><a className="btn sm" href={c.url} target="_blank" rel="noreferrer">看对标笔记</a>{c.original&&<a className="btn sm" href={c.original} target="_blank" rel="noreferrer">官方节目原片</a>}</div></div>)}
+  {b.cases.map(c=><div className="card" key={c.title}><h3>{c.title}</h3><div className="sub">{c.date} · {Math.round(c.duration)}秒 · {c.format}</div><div className="row" style={{gap:8,margin:"8px 0"}}><span className="badge">赞 {fmtViews(c.likes)}</span>{c.saves!=null&&<span className="badge">收藏 {c.saves}</span>}<span className="badge">评论 {c.comments}</span></div><div className="small">{c.why}</div><div className="btns" style={{marginTop:10}}><a className="btn sm" href={c.url} target="_blank" rel="noreferrer">看对标笔记</a>{c.original&&(previewSource(c.original)?<button className="btn sm" onClick={()=>onPreview({url:c.original!,title:c.title})}><Play size={13}/>官方节目原片</button>:<a className="btn sm" href={c.original} target="_blank" rel="noreferrer">官方节目原片</a>)}</div></div>)}
   {(b.otherAccounts||[]).map(o=><div className="card" key={o.account}><h3>另一对标 · {o.account}</h3><div className="muted">抽样{o.sampleCount}篇</div><div className="small" style={{marginTop:6}}>{o.finding}</div><a className="btn sm" style={{marginTop:8}} href={o.source} target="_blank" rel="noreferrer">打开账号 ↗</a></div>)}
   <div className="card"><h3>从真实数据学到什么</h3>{b.signals.map(x=><div key={x.theme} style={{padding:"9px 0",borderBottom:"1px solid var(--line)"}}><b className="small">{x.theme}</b><div className="muted">{x.evidence}</div><div className="small">{x.principle}</div></div>)}</div>
  </>;

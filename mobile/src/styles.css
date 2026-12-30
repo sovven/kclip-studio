@@ -171,3 +171,16 @@ video.player { width: 100%; max-height: 62dvh; background: #000; border-radius: 
 .reel-actions .btn { flex:1; min-width:0; height:38px; }
 .reel-trend { border-top:1px solid var(--line);padding:10px 0; }
 .reel-trend .btns { margin-top:6px;flex-wrap:wrap; }
+
+.preview-thumb { border:0;padding:0;cursor:pointer;overflow:hidden;text-align:left; }
+.preview-play { position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:rgba(0,0,0,.63);color:white; }
+.preview-label { position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font-size:10px;white-space:nowrap;background:rgba(0,0,0,.64);color:#fff;border-radius:6px;padding:3px 6px; }
+.preview-title { font-size:15px;font-weight:700;line-height:1.45;margin-bottom:10px;overflow-wrap:anywhere; }
+.media-preview-frame { width:100%;max-width:620px;margin:0 auto;display:block;border-radius:12px;overflow:hidden;background:#111; }
+.media-preview-frame iframe { display:block;width:100%;border:0;background:white; }
+.media-preview-frame.youtube iframe { height:clamp(200px,60vw,350px); }
+.media-preview-frame.instagram { max-width:420px; }
+.media-preview-frame.instagram iframe { height:clamp(360px,72dvh,680px); }
+.preview-controls { display:flex;gap:8px;justify-content:center;margin:10px 0;flex-wrap:wrap; }
+.preview-controls .btn { min-height:40px; }
+.preview-status,.preview-note { padding:6px 2px;line-height:1.45; }
