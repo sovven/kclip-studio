@@ -30,6 +30,7 @@ export type Job = {
   stage: string;
   progress: number;
   error?: string;
+  downloadAttempts?: string[];
   createdAt: number;
   updatedAt: number;
   order: number;
@@ -187,9 +188,11 @@ async function runPipeline(id: string, sig: { cancelled: boolean; controller: Ab
   let j = getJob(id)!;
   const s = useSettings.getState();
   if (!j.src && !IN_CLAUDE && j.url) {
+    patch(id, { downloadAttempts: [] });
     await downloadSource(j.url, s.downloadProviders, {
       signal: sig.controller.signal,
       onAttempt: (i, total) => step(id, `正在下载原片（授权线路 ${i}/${total}）`, 0.01),
+      onResult: (i, result) => patch(id, prev => ({ downloadAttempts: [...(prev.downloadAttempts || []), `线路 ${i}：${result}`] })),
       accept: (file) => attachVideo(id, file, true, sig.controller.signal),
     });
     check(sig);
@@ -282,7 +285,7 @@ export function normalizeEdit(r: any, dur: number, times: number[] = []): Edit {
   let title = (Array.isArray(r.title) ? r.title : String(r.title || "").split(/\n/)).map((x: any) => String(x).trim()).filter(Boolean).slice(0, 2);
   if (!title.length) title = ["今天学一句", "[韩语]口语"];
   const coverAt = times.length ? times.reduce((b, t) => (Math.abs(t - r.coverAt) < Math.abs(b - r.coverAt) ? t : b), times[0]) : clamp(r.coverAt);
-  return { title, credit: String(r.credit || "素材：YouTube").trim(), cues, cards, coverAt: clamp(isFinite(r.coverAt) ? coverAt : dur / 3), coverHook: { orig: String(r.coverHook?.orig || "").trim(), zh: String(r.coverHook?.zh || "").trim() }, subMode: r.subMode === "zh" ? "zh" : "bilingual" };
+  return { title, credit: String(r.credit || "素材：公开授权原片").trim(), cues, cards, coverAt: clamp(isFinite(r.coverAt) ? coverAt : dur / 3), coverHook: { orig: String(r.coverHook?.orig || "").trim(), zh: String(r.coverHook?.zh || "").trim() }, subMode: r.subMode === "zh" ? "zh" : "bilingual" };
 }
 
 // 封面和几张成片画面一起给 AI 看，有问题直接修

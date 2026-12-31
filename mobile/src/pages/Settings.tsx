@@ -4,7 +4,7 @@ import { DEFAULT_BASE, DEFAULT_FAST, DEFAULT_MODEL, KEY_PAGE, PROVIDER_NAME, use
 import { testRoute } from "../lib/ai";
 import { transcribeMode } from "../lib/jobs";
 import { COVER_STYLES, PALETTES } from "../lib/layout";
-import { MAX_PROVIDERS, providerUrl, setDownloadKey, hasDownloadKey } from "../lib/download";
+import { MAX_PROVIDERS, checkProvider, providerUrl, setDownloadKey, hasDownloadKey } from "../lib/download";
 import { newId } from "../lib/db";
 import { IN_CLAUDE } from "../lib/platform";
 import { useNav } from "../lib/nav";
@@ -53,6 +53,12 @@ function DownloadSettings() {
   const [key, setKey] = useState("");
   const [revision, refresh] = useState(0);
   void revision;
+  const [health, setHealth] = useState<Record<string, string>>({});
+  const probe = async (p: (typeof s.downloadProviders)[number]) => {
+    setHealth(h => ({...h, [p.id]: "检查中…"}));
+    try { const r = await checkProvider(p); setHealth(h => ({...h, [p.id]: "API 可达 · " + (r.youtube ? "YouTube " : "") + (r.instagram ? "Instagram" : "") + (!r.youtube && !r.instagram ? "未声明支持两平台" : "") + "（未验证下载）"})); }
+    catch { setHealth(h => ({...h, [p.id]: "不可达或不兼容（检查 HTTPS / CORS）"})); }
+  };
   const add = () => {
     try {
       if (!approved || s.downloadProviders.length >= MAX_PROVIDERS) return;
@@ -67,12 +73,13 @@ function DownloadSettings() {
   return <>
     <div className="section-title">原片自动下载（授权 API）</div>
     <div className="card">
-      <div className="sub">使用自托管或运营者明确允许集成的 Cobalt API，需支持本站 HTTPS / CORS 和同源 MP4 代理。按顺序尝试，最多 5 条。不要填普通下载网站网址或账号 Cookie。</div>
+      <div className="sub">使用自托管或运营者明确允许集成的 Cobalt API，需支持本站 HTTPS / CORS 和同源 MP4 代理。按顺序尝试，最多 8 条，支持 YouTube 和 Instagram。不要填普通下载网站网址或账号 Cookie。</div>
       <div className="muted" style={{ marginTop: 6 }}>链接将发给你配置的服务；仅处理你有权下载的视频。API 地址保存在本机，专用 API Key 仅保留在本次页面会话，刷新后需重新填；不要使用主要账户密钥。</div>
       {s.downloadProviders.map((p, i) => <div key={p.id} style={{ marginTop: 12 }}>
         <div className="row"><div className="grow small" style={{ overflowWrap: "anywhere" }}>{i + 1}. {p.url}</div>
           <button className="btn sm" disabled={i === 0} onClick={() => { const n = [...s.downloadProviders]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; s.set({ downloadProviders: n }); }}>上移</button>
           <button className="icon-btn" aria-label="删除下载线路" onClick={() => { setDownloadKey(p.id, ""); s.set({ downloadProviders: s.downloadProviders.filter(x => x.id !== p.id) }); }}><Trash2 size={15}/></button></div>
+        <div className="row"><button className="btn sm" onClick={() => probe(p)}>检查线路</button><span className="muted">{health[p.id] || "未检查"}</span></div>
         <input className="input" type="password" autoComplete="off" placeholder={hasDownloadKey(p.id) ? "专用 Key 已设置（输入可替换）" : "专用 API Key（可选，刷新会清空）"} onChange={e => { setDownloadKey(p.id, e.target.value); refresh(n => n + 1); }} onBlur={e => { e.currentTarget.value = ""; }} />
         {hasDownloadKey(p.id) && <button className="btn sm" onClick={() => { setDownloadKey(p.id, ""); refresh(n => n + 1); }}>清除本次 Key</button>}
       </div>)}
@@ -174,7 +181,7 @@ export default function Settings() {
         <div className="kv"><div className="grow">外观</div><Seg value={s.theme} onChange={(v) => s.set({ theme: v })} options={[{ id: "system", label: "跟随" }, { id: "light", label: "浅色" }, { id: "dark", label: "深色" }]} /></div>
         <div className="kv"><div className="grow">本机存储<div className="muted">视频、作品都只存在这台手机的浏览器里，清理 Safari 网站数据会被删掉</div></div><span className="sub">{usage}</span></div>
       </div>
-      <div className="muted" style={{ textAlign: "center", margin: "16px 0 8px" }}>KCLIP Studio 手机版 v1.6.0 · {IN_CLAUDE ? "Claude 会员版" : "网页版"}</div>
+      <div className="muted" style={{ textAlign: "center", margin: "16px 0 8px" }}>KCLIP Studio 手机版 v1.7.0 · {IN_CLAUDE ? "Claude 会员版" : "网页版"}</div>
       {edit && <RouteSheet r={edit} onClose={() => setEdit(null)} />}
       {!IN_CLAUDE && <ErrHint />}
     </>

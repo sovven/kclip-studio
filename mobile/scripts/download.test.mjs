@@ -57,3 +57,41 @@ test('active cancellation prevents fallback', async()=>{
   await assert.rejects(downloadSource(input,[p(1),p(2)],{signal:c.signal,fetcher:async(u,o)=>{count++;c.abort();o.signal.throwIfAborted();},accept:async()=>assert.fail()}),{name:'AbortError'});
   assert.equal(count,1);
 });
+test('Instagram normalizes links and rejects lookalikes', async () => {
+  const {sourceLink}=await import('../src/lib/download.ts');
+  assert.deepEqual(sourceLink('https://www.instagram.com/reel/DcIwSvzCD3S/?igsh=x'),{platform:'instagram',url:'https://www.instagram.com/reel/DcIwSvzCD3S/',id:'DcIwSvzCD3S'});
+  assert.equal(sourceLink('https://instagram.com.evil.test/reel/DcIwSvzCD3S/'),null);
+  assert.equal(sourceLink('https://example.test/video.mp4?token=secret'),null);
+});
+test('Instagram automatically switches five failed routes, sixth succeeds', async()=>{
+  let attempts=[], file;
+  await downloadSource('https://instagram.com/reel/DcIwSvzCD3S/',Array.from({length:8},(_,i)=>p(i+1)),{
+    onAttempt:(i,n)=>attempts.push([i,n]),
+    fetcher:async(u,o)=>{
+      if(o.method==='POST'){
+        assert.equal(JSON.parse(o.body).url,'https://www.instagram.com/reel/DcIwSvzCD3S/');
+        return u===p(6).url?tunnel(u):Response.json({status:'error',error:{code:'rate-limit'}},{status:429});
+      }
+      return movie();
+    }, accept:async f=>{file=f}
+  });
+  assert.deepEqual(attempts,[[1,8],[2,8],[3,8],[4,8],[5,8],[6,8]]);
+  assert.equal(file.name,'instagram-DcIwSvzCD3S.mp4');
+});
+test('public HTTPS direct file bypasses provider and sends no credentials', async()=>{
+  let count=0,file;
+  await downloadSource('https://example.test/sample.mp4',[p(1)],{fetcher:async (u,o)=>{
+    count++;assert.equal(u,'https://example.test/sample.mp4');assert.equal(o.credentials,'omit');assert.equal(o.headers,undefined);return movie();
+  },accept:async f=>file=f});
+  assert.equal(count,1);assert.equal(file.name,'direct-source.mp4');
+});
+test('health reports only advertised service support',async()=>{
+  const {checkProvider}=await import('../src/lib/download.ts');
+  assert.deepEqual(await checkProvider(p(1),async(u,o)=>{assert.equal(o.credentials,'omit');return Response.json({cobalt:{version:'11',services:['instagram','youtube']}})}),{youtube:true,instagram:true});
+  await assert.rejects(checkProvider(p(1),async()=>Response.json({foo:1})),/非兼容/);
+});
+test('multi-media post asks for explicit import instead of choosing arbitrary item',async()=>{
+  let count=0;
+  await assert.rejects(downloadSource('https://instagram.com/p/DcIwSvzCD3S/',[p(1),p(2)],{fetcher:async()=>{count++;return Response.json({status:'picker',picker:[]})},accept:async()=>assert.fail()}),/多项素材/);
+  assert.equal(count,1);
+});

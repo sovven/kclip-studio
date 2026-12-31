@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Film, Wand2, Link2 } from "lucide-react";
-import { BROWSER_DOWNLOADS, youtubeLink } from "../lib/download";
+import { BROWSER_DOWNLOADS, sourceLink } from "../lib/download";
 import { attachVideo, enqueue, transcribeMode, useJobs } from "../lib/jobs";
 import { geminiRoute } from "../lib/ai";
 import { audioCreds } from "../lib/settings";
@@ -47,7 +47,8 @@ export default function NewJob({ id }: { id: string }) {
 
   if (!j) return null;
   const working = j.status === "running" || j.status === "queued";
-  const canDownload = !IN_CLAUDE && !!youtubeLink(j.url || "") && providers.length > 0;
+  const source = sourceLink(j.url || "");
+  const canDownload = !IN_CLAUDE && !!source && (source.platform === "direct" || providers.length > 0);
   const close = () => nav.back();
   const pick = () => fileRef.current?.click();
   const onFile = (f?: File) => f && run("file", async () => { await attachVideo(id, f); toast("视频已读取", "ok"); });
@@ -117,20 +118,21 @@ export default function NewJob({ id }: { id: string }) {
       )}
 
       <div className="card">
-        {!j.src && !IN_CLAUDE && <div className="sub" style={{ marginBottom: 10 }}>{j.url?.includes("instagram.com/")?"INS 原帖已关联。当前自动下载线路只支持 YouTube；请选择你自己拥有或获得授权的原片文件，再一键制作。":"贴公开 YouTube / Shorts 链接并选择样式，点一键制作，按设置中的授权线路自动下载。不需另外选文件。"}</div>}
+        {!j.src && !IN_CLAUDE && <div className="sub" style={{ marginBottom: 10 }}>贴公开 YouTube / Shorts 或 Instagram Reels 链接，或授权 MP4 直链。选样式即可一键下载制作；仅限有权处理的素材。</div>}
         <label className="field"><span>视频链接（自动下载 / 出处）</span>
-          <div className="row"><input className="input grow" value={j.url || ""} disabled={working} onChange={(e) => patch(id, { url: e.target.value })} placeholder="https://youtube.com/shorts/…" inputMode="url" />
+          <div className="row"><input className="input grow" value={j.url || ""} disabled={working} onChange={(e) => patch(id, { url: e.target.value })} placeholder="YouTube / Instagram / HTTPS MP4" inputMode="url" />
             <button className="icon-btn" onClick={fetchInfo} disabled={!j.url} aria-label="读取标题">{busy === "link" ? <span className="spin" /> : <Link2 size={16} />}</button></div></label>
         <label className="field"><span>标题（AI 会参考）</span><input className="input" value={j.title} onChange={(e) => patch(id, { title: e.target.value })} placeholder="原视频标题，或你想做的方向" /></label>
         <label className="field"><span>频道 / 节目名（选填）</span><input className="input" value={j.channel || ""} onChange={(e) => patch(id, { channel: e.target.value })} placeholder="比如：런닝맨 / 짠한형" /></label>
         <label className="field" style={{ marginBottom: 0 }}><span>给 AI 的备注（选填）</span><textarea className="input" rows={2} value={j.note || ""} onChange={(e) => patch(id, { note: e.target.value })} placeholder="比如：重点讲 '진짜요?' 这个口语" /></label>
       </div>
 
-      {!j.src && !IN_CLAUDE && !working && !j.url?.includes("instagram.com/") && <div className="card">
-        {providers.length ? <div className="sub">已设置 {providers.length} 条授权下载线路，按顺序自动尝试。</div> : <div className="sub">自动下载尚未配置。需要有明确许可的 API，<button className="btn sm" onClick={() => nav.go("settings")}>去设置</button></div>}
+      {!j.src && !IN_CLAUDE && !working && <div className="card">
+        {source?.platform === "direct" ? <div className="sub">已识别 MP4 直链，将直接下载，不发送给第三方 API。</div> : providers.length ? <div className="sub">已设置 {providers.length} 条授权下载线路，按顺序自动尝试。</div> : <div className="sub">自动下载尚未配置。需要有明确许可的 API，<button className="btn sm" onClick={() => nav.go("settings")}>去设置</button></div>}
         {j.status === "failed" && <div className="small" style={{ color: "var(--danger)", marginTop: 8 }}>{j.error}</div>}
         <details style={{ marginTop: 8 }}><summary className="sub">普通网页备援（手动下载后选文件）</summary>
-          <div className="muted">仅用于有权处理的视频。下列是外部网页，不会自动调用其 API，也不保证可用。</div>
+          <div className="muted">仅用于有权处理的视频。下列仅为普通网页，不自动调用其 API；Instagram 下载尚未经实际验证。</div>
+          <a href="https://cobalt.tools/" target="_blank" rel="noopener noreferrer" className="btn sm">Cobalt 官方网页（非 API）</a>
           {BROWSER_DOWNLOADS.map(p => <a key={p.url} href={p.url} target="_blank" rel="noopener noreferrer" className="btn sm" style={{ margin: "6px 5px 0 0" }}>{p.name}</a>)}
         </details>
       </div>}
